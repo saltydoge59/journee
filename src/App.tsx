@@ -7,7 +7,6 @@ import Landing from "@/routes/Landing";
 import SignInPage from "@/routes/SignInPage";
 import SignUpPage from "@/routes/SignUpPage";
 import Trips from "@/routes/Trips";
-import AddTrip from "@/routes/AddTrip";
 import Dates from "@/routes/Dates";
 import Day from "@/routes/Day";
 import Snapspot from "@/routes/Snapspot";
@@ -42,7 +41,6 @@ export default function App() {
               <Route path="/sign-up/*" element={<SignUpPage />} />
               <Route element={<ProtectedLayout />}>
                 <Route path="/trips" element={<Trips />} />
-                <Route path="/add_trip" element={<AddTrip />} />
                 <Route path="/dates" element={<Dates />} />
                 <Route path="/day" element={<Day />} />
                 <Route path="/snapspot" element={<Snapspot />} />

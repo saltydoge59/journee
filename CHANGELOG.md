@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-11-27
+### Changed
+- Adding a trip now happens in a dialog on the Trips page instead of a separate page. The dialog closes as soon as you hit "Add Trip" and the new trip appears straight away with a "Saving…" label while it finishes in the background.
+- If saving fails, the trip is removed from the list and a "Retry" button reopens the dialog with what you'd entered.
+- Picking a trip name you already use is caught in the dialog before anything is saved.
+
+### Removed
+- The separate `/add_trip` page.
+
 ## [1.4.3] - 2026-11-27
 ### Fixed
 - On phones, scrolling to the bottom of a long page no longer scrolls the whole page a little before the content scrolls (a "double scroll" caused by the mobile address bar).

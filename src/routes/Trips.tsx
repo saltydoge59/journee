@@ -1,18 +1,23 @@
 import { useUser } from "@clerk/react";
 import { useEffect, useState } from "react";
-import { getTrips, insertUser } from "@/api";
+import { createTrip, getTrips, insertUser, uploadBackground } from "@/api";
+import { resizeImage } from "@/lib/utils";
 import BlurFade from "@/components/ui/blur-fade";
 import { useToast } from "@/hooks/use-toast";
-import RingLoader from "react-spinners/ClipLoader";
+import { ToastAction } from "@/components/ui/toast";
 import EmptyState from "@/components/EmptyState";
 import TripCard from "@/components/TripCard";
 import FloatingActionButton from "@/components/FloatingActionButton";
+import AddTripDialog, { NewTrip } from "@/components/AddTripDialog";
+
+type Trip = { trip_name: string; image_url: string; start_date: string; end_date: string; pending?: boolean };
 
 export default function Trips() {
     const { toast } = useToast();
     const { user } = useUser(); // Destructure user object from useUser to access user details
     const username = user?.username;
-    const [trips, setTrips] = useState<{ trip_name:string;image_url:string,start_date:string,end_date:string}[]>([]);
+    const [trips, setTrips] = useState<Trip[]>([]);
+    const [dialogOpen, setDialogOpen] = useState(false);
 
     useEffect(() => {
         const initializeUserAndFetchTrips = async () => {
@@ -36,11 +41,31 @@ export default function Trips() {
         initializeUserAndFetchTrips();
       }, [username]); // Dependencies
 
-    function handleClick(){
-      toast({
-        title:"Redirecting...Please Wait",
-        action:<RingLoader loading={true} color={'green'}/>
-      })
+    // Optimistic: card appears immediately while the cover upload + insert run in the background.
+    async function addTrip({ trip_name, date_range, file }: NewTrip) {
+      const preview = file ? URL.createObjectURL(file) : "";
+      setTrips((t) => [
+        { trip_name, image_url: preview, start_date: date_range.from.toISOString(), end_date: date_range.to.toISOString(), pending: true },
+        ...t,
+      ]);
+      try {
+        const image_url = file ? await uploadBackground(await resizeImage(file), "backgrounds") : undefined;
+        const result = await createTrip({ trip_name, daterange: date_range, image_url });
+        if (result?.message) throw new Error(result.message);
+        setTrips(await getTrips());
+        return true;
+      } catch (error) {
+        console.error("Failed to create trip:", error);
+        setTrips((t) => t.filter((x) => !(x.pending && x.trip_name === trip_name)));
+        toast({
+          variant: "destructive",
+          title: `Couldn't save "${trip_name}".`,
+          action: <ToastAction altText="Retry" onClick={() => setDialogOpen(true)}>Retry</ToastAction>,
+        });
+        return false;
+      } finally {
+        if (preview) URL.revokeObjectURL(preview);
+      }
     }
 
     return (
@@ -49,15 +74,16 @@ export default function Trips() {
         <EmptyState
           title="No trips recorded yet."
           actionText="Add Trip"
-          actionHref="/add_trip"
+          onAction={() => setDialogOpen(true)}
           className={trips.length !== 0 ? "hidden" : ""}
         />
         <BlurFade delay={0.25} inView className={`${trips.length!==0?"":"hidden"} h-full`}>
             <div className="flex h-full flex-wrap content-start justify-center">
-              {trips.map((trip, index) => (
+              {trips.map((trip) => (
                 <TripCard
-                  key={index}
+                  key={trip.trip_name}
                   trip={trip}
+                  pending={trip.pending}
                   href={`/dates?${new URLSearchParams({
                     name: trip.trip_name,
                     start: trip.start_date,
@@ -68,13 +94,15 @@ export default function Trips() {
               <div className="h-[70px] w-full shrink-0 sm:hidden" />
             </div>
         </BlurFade>
-        <FloatingActionButton
-          href="/add_trip"
-          onClick={handleClick}
-          visible={trips.length !== 0}
-        >
+        <FloatingActionButton onClick={() => setDialogOpen(true)} visible={trips.length !== 0}>
           +
         </FloatingActionButton>
+        <AddTripDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          existingNames={trips.map((t) => t.trip_name)}
+          onSubmit={addTrip}
+        />
     </div>
     )
 }

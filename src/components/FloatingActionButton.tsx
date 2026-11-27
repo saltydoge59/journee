@@ -1,9 +1,7 @@
-import { Link } from "react-router-dom";
 import { ReactNode } from "react";
 
 interface FloatingActionButtonProps {
-  href: string;
-  onClick?: () => void;
+  onClick: () => void;
   children: ReactNode;
   className?: string;
   position?: "bottom-right" | "bottom-left";
@@ -11,7 +9,6 @@ interface FloatingActionButtonProps {
 }
 
 export default function FloatingActionButton({
-  href,
   onClick,
   children,
   className = "",
@@ -25,19 +22,9 @@ export default function FloatingActionButton({
 
   const baseClasses = `${positionClasses[position]} h-14 w-14 rounded-full bg-[hsl(var(--seal))] text-[hsl(var(--seal-foreground))] text-2xl font-semibold shadow-lg transition-transform hover:scale-105 flex items-center justify-center ${!visible ? "hidden" : ""} ${className}`;
 
-  if (onClick) {
-    return (
-      <button onClick={onClick} className={baseClasses}>
-        <Link to={href}>
-          {children}
-        </Link>
-      </button>
-    );
-  }
-
   return (
-    <Link to={href} className={baseClasses}>
+    <button type="button" aria-label="Add trip" onClick={onClick} className={baseClasses}>
       {children}
-    </Link>
+    </button>
   );
 }

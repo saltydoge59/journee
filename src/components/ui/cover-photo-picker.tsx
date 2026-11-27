@@ -5,11 +5,13 @@ import { useDropzone } from "react-dropzone";
 import { IconPhoto, IconX } from "@tabler/icons-react";
 
 export const CoverPhotoPicker = ({
+  value,
   onChange,
 }: {
+  value?: File | null; // initial file only (picker remounts each time its dialog opens)
   onChange?: (files: File[]) => void;
 }) => {
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(value ?? null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
