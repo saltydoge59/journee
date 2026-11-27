@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { IconMapPin } from "@tabler/icons-react";
 import BlurFade from "@/components/ui/blur-fade";
 
 interface DayGridProps {
   daysArray: Date[];
   tripName: string;
-  logs: {entry: any, title: any, day: any}[];
+  logs: {entry: any, title: any, day: any, location: any}[];
 }
 
 export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
@@ -48,9 +49,12 @@ export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
                 >
                   {hasEntry ? (logs[index]?.title || "Untitled day") : "Nothing recorded"}
                 </span>
-                <span className="ml-auto shrink-0 font-mono-label text-xs text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
-                  open →
-                </span>
+                {logs[index]?.location && (
+                  <span className="ml-auto flex max-w-[40%] shrink-0 items-center gap-1 font-mono-label text-xs text-muted-foreground">
+                    <IconMapPin aria-hidden className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{logs[index].location}</span>
+                  </span>
+                )}
               </Link>
             );
           })}

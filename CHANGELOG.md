@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-11-27
+### Added
+- The trip's day list now shows each day's location (the one set in the day editor) on the right of the row, so you can see where you were on which day at a glance. This replaces the hover-only "open →" hint.
+
 ## [1.2.4] - 2026-11-13
 ### Fixed
 - Default trip cover now comes from the environment's media base (local R2 in dev, custom domain in prod) instead of a hardcoded legacy `r2.dev` URL.

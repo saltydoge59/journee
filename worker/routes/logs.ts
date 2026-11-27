@@ -22,7 +22,7 @@ logs.get("/", async (c) => {
   }
 
   const { results } = await c.env.DB.prepare(
-    "SELECT entry, title, day FROM logs WHERE user_id = ? AND trip = ? ORDER BY day ASC"
+    "SELECT entry, title, day, location FROM logs WHERE user_id = ? AND trip = ? ORDER BY day ASC"
   )
     .bind(userId, trip_name)
     .all();

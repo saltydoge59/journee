@@ -27,7 +27,7 @@ export default function Dates() {
   const end = searchParams.get("end") || "";
 
   const { userId } = useAuth();
-  const [logs, setLogs] = useState<{entry:any,title:any, day:any}[]>([])
+  const [logs, setLogs] = useState<{entry:any,title:any, day:any, location:any}[]>([])
   useEffect(()=>{
     const fetchLog = async () => {
         try{
