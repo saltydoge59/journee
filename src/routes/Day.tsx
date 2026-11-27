@@ -1,7 +1,7 @@
 import BlurFade from "@/components/ui/blur-fade"
 import { IconArrowLeft, IconMapPin } from "@tabler/icons-react"
 import { useSearchParams, useNavigate } from "react-router-dom"
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@clerk/react";
 import { useAutosave } from "react-autosave";
 import { editLog, getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos, getPhotoLocation } from "@/api"
@@ -29,6 +29,8 @@ export default function Day() {
     const [pending, setPending] = useState<PendingPhoto[]>([]);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);
+    // Last-persisted draft; autosave skips when nothing differs, so just opening a day writes nothing.
+    const saved = useRef("");
 
     useEffect(() => {
         if (!userId) return;
@@ -38,8 +40,10 @@ export default function Day() {
                     getLog({ day, trip_name }),
                     getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<{ imageURL: string }[]>,
                 ]);
-                setInitialEntry(log?.entry ?? "");
-                setDraft({ title: log?.title ?? "", loc: log?.location ?? "", entry: log?.entry ?? "" });
+                const loaded = { title: log?.title ?? "", loc: log?.location ?? "", entry: log?.entry ?? "" };
+                saved.current = JSON.stringify(loaded);
+                setInitialEntry(loaded.entry);
+                setDraft(loaded);
                 setPhotos(photoRows.map((p) => p.imageURL));
             } catch (error) {
                 console.error("Error loading day:", error);
@@ -49,10 +53,11 @@ export default function Day() {
     }, [userId, day, trip_name, toast]);
 
     const save = async (d: Draft | null) => {
-        if (!d || !userId) return;
+        if (!d || !userId || JSON.stringify(d) === saved.current) return;
         setSaveStatus("saving");
         try {
             await editLog({ trip_name, day, entry: d.entry, title: d.title, loc: d.loc });
+            saved.current = JSON.stringify(d);
             setSaveStatus("saved");
         } catch (error) {
             console.error("Error saving log:", error);

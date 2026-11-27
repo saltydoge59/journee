@@ -1,6 +1,6 @@
 {
   "name": "journee",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "private": true,
   "scripts": {
     "dev": "vite build --mode development && wrangler dev",
