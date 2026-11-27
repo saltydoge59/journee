@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.3] - 2026-11-27
+### Fixed
+- On phones, scrolling to the bottom of a long page no longer scrolls the whole page a little before the content scrolls (a "double scroll" caused by the mobile address bar).
+
 ## [1.4.2] - 2026-11-27
 ### Fixed
 - Opening a day and leaving without changing anything no longer marks it as "Untitled day" on the trip's day list.

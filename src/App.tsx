@@ -24,7 +24,7 @@ export default function App() {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <BrowserRouter>
-        <div className="flex h-screen w-screen flex-col overflow-hidden">
+        <div className="flex h-dvh w-screen flex-col overflow-hidden">
           <Show when="signed-in">
             <Navbar />
           </Show>
