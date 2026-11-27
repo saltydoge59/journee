@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-11-27
+### Fixed
+- A photo is no longer lost when its location can't be worked out. It's saved without a location instead, and only photos with a location appear as pins on the Snapspot map.
+
 ## [1.4.0] - 2026-11-27
 ### Changed
 - The day page is now the editor, Notion-style. Instead of opening a pop-up to edit, you click the title, the location, or the text and type. Everything saves automatically, and a quiet "Saving… / Saved" shows top right.

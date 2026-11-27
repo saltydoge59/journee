@@ -38,7 +38,8 @@ export default function Snapspot() {
         if(!userId || !selectedTrip) return;
         try{
             const photoInfo = await getPhotos({trip_name:selectedTrip,start_day:selectedStart,end_day:selectedEnd})||[];
-            setPins(photoInfo);
+            // Photos saved without a location have no pin.
+            setPins(photoInfo.filter((p: {lat: number|null, long: number|null}) => p.lat != null && p.long != null));
             console.log(photoInfo);
         }
         catch(error){

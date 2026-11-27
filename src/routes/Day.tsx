@@ -71,11 +71,12 @@ export default function Day() {
             (async () => {
                 try {
                     const small = await resizeImage(file);
+                    // Location is a nice-to-have: a failed lookup saves the photo without one.
                     const [geo, imageURL] = await Promise.all([
-                        getPhotoLocation(small, draft?.loc ?? ""),
+                        getPhotoLocation(small, draft?.loc ?? "").catch((e) => { console.warn(`No location for ${file.name}:`, e); return null; }),
                         uploadPhotos(day, trip_name, small, "photos"),
                     ]);
-                    await insertPhotos({ trip_name, day, imageURL, lat: geo.coordinates[0], long: geo.coordinates[1], area: geo.area });
+                    await insertPhotos({ trip_name, day, imageURL, lat: geo?.coordinates?.[0] ?? null, long: geo?.coordinates?.[1] ?? null, area: geo?.area ?? null });
                     setPhotos((p) => [...p, imageURL]);
                 } catch (error) {
                     console.error("Error uploading photo:", error);
