@@ -1,238 +1,183 @@
 import BlurFade from "@/components/ui/blur-fade"
-import { IconArrowLeft, IconDotsVertical, IconPencil } from "@tabler/icons-react"
+import { IconArrowLeft, IconMapPin } from "@tabler/icons-react"
 import { useSearchParams, useNavigate } from "react-router-dom"
-import { useState, useEffect, useCallback } from "react";
-import { useMediaQuery } from "@custom-react-hooks/use-media-query"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger, } from "@/components/ui/drawer"
-import * as React from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@clerk/react";
-import { deletePhotos, getLog,getPhotos } from "@/api"
+import { useAutosave } from "react-autosave";
+import { editLog, getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos, getPhotoLocation } from "@/api"
+import { resizeImage } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import EditLog from "./EditLog";
-import EmptyState from "@/components/EmptyState";
+import Tiptap from "@/components/Tiptap";
 import PhotoViewer from "@/components/PhotoViewer";
+import PhotoGrid, { type PendingPhoto } from "@/components/PhotoGrid";
+
+type Draft = { title: string; loc: string; entry: string };
 
 export default function Day() {
     const { userId } = useAuth();
     const [searchParams] = useSearchParams();
     const trip_name = searchParams.get('trip')||"";
-    const datestring = searchParams.get('day') || ""; //rmb to convert to timestamptz
+    const datestring = searchParams.get('day') || "";
     const day = Number(searchParams.get('num'));
     const navigate = useNavigate();
-    const handleBackClick = () => {
-        navigate(-1);
-    }
-    const [dialogueOpen, setDialogueOpen] = useState(false)
-    const [drawerOpen, setDrawerOpen] = useState(false)
-    const isDesktop = useMediaQuery("(min-width: 640px)")
-    const [log, setLog] = useState<{entry:any,title:any,location:any}|null>();
-    const [logPresent,setLogPresent] = useState(true);
     const { toast } = useToast();
-    const [photos, setPhotos] = useState<string[] | null>(null);
-    const [deleteOpen, setDeleteOpen] = useState<boolean[]>([]);
-    const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
-    const handleDialogOpen = (idx: number, isOpen: boolean) => {
-        setDeleteOpen((prev) => {
-            const newState = [...prev];
-            newState[idx] = isOpen; // Set the open state for the specific dialog
-            return newState;
-        });
+    const [draft, setDraft] = useState<Draft | null>(null);
+    const [initialEntry, setInitialEntry] = useState("");
+    const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+    const [photos, setPhotos] = useState<string[]>([]);
+    const [pending, setPending] = useState<PendingPhoto[]>([]);
+    const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+    const [dragging, setDragging] = useState(false);
+
+    useEffect(() => {
+        if (!userId) return;
+        (async () => {
+            try {
+                const [log, photoRows] = await Promise.all([
+                    getLog({ day, trip_name }),
+                    getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<{ imageURL: string }[]>,
+                ]);
+                setInitialEntry(log?.entry ?? "");
+                setDraft({ title: log?.title ?? "", loc: log?.location ?? "", entry: log?.entry ?? "" });
+                setPhotos(photoRows.map((p) => p.imageURL));
+            } catch (error) {
+                console.error("Error loading day:", error);
+                toast({ variant: "destructive", title: "Couldn't load this day." });
+            }
+        })();
+    }, [userId, day, trip_name, toast]);
+
+    const save = async (d: Draft | null) => {
+        if (!d || !userId) return;
+        setSaveStatus("saving");
+        try {
+            await editLog({ trip_name, day, entry: d.entry, title: d.title, loc: d.loc });
+            setSaveStatus("saved");
+        } catch (error) {
+            console.error("Error saving log:", error);
+            setSaveStatus("error");
+        }
+    };
+    useAutosave({ data: draft, onSave: save, interval: 800 });
+
+    // Each file gets a placeholder tile at once, then becomes a real photo (or a toast on failure).
+    const addPhotos = (files: File[]) => {
+        if (!userId) return;
+        // ponytail: no concurrency cap; add a pool of ~4 if bulk drops hit Workers AI rate limits.
+        for (const file of files.filter((f) => f.type.startsWith("image/"))) {
+            const tile = { id: crypto.randomUUID(), preview: URL.createObjectURL(file) };
+            setPending((p) => [...p, tile]);
+            (async () => {
+                try {
+                    const small = await resizeImage(file);
+                    const [geo, imageURL] = await Promise.all([
+                        getPhotoLocation(small, draft?.loc ?? ""),
+                        uploadPhotos(day, trip_name, small, "photos"),
+                    ]);
+                    await insertPhotos({ trip_name, day, imageURL, lat: geo.coordinates[0], long: geo.coordinates[1], area: geo.area });
+                    setPhotos((p) => [...p, imageURL]);
+                } catch (error) {
+                    console.error("Error uploading photo:", error);
+                    toast({ variant: "destructive", duration: 3000, title: `Couldn't add ${file.name}. Try again.` });
+                } finally {
+                    setPending((p) => p.filter((t) => t.id !== tile.id));
+                    URL.revokeObjectURL(tile.preview);
+                }
+            })();
+        }
     };
 
-    const fetchLog = useCallback(async()=> {
-        if(!userId) return;
-        try{
-            const res = await getLog({day,trip_name})||{entry:"",title:"",location:""};
-            setLog({ ... res});
-            setLogPresent(true);
-            if(res.entry==null || res.title==null){
-                setLogPresent(false);
-            }
-            console.log(res);
+    const deletePhoto = async (index: number) => {
+        const imageURL = photos[index];
+        try {
+            await deletePhotos({ trip_name, day, imageURL });
+            setPhotos((p) => p.filter((u) => u !== imageURL));
+            // Stay on the photo that slid into this slot; close when none are left.
+            setViewerIndex(photos.length <= 1 ? null : Math.min(index, photos.length - 2));
+            toast({ duration: 2000, title: "Photo deleted." });
+        } catch (error) {
+            console.error("Error deleting photo:", error);
+            toast({ variant: "destructive", title: "Couldn't delete the photo." });
         }
-        catch (error){
-            console.error("Error fetching log from page.")
-        }
-    },[userId, day, trip_name]);
+    };
 
-    const fetchPhotos = useCallback(async()=>{
-        try{
-            if(userId){
-                const photoInfo = await getPhotos({trip_name,start_day:day,end_day:-1})||[];
-                console.log(photoInfo);
-                let photos:string[] = [];
-                for(let p of photoInfo){
-                    photos.push(p.imageURL);
-                }
-                setPhotos([...photos]);
-                console.log('Photos preloaded:',photos)
-            }
-        }
-        catch(error){
-            console.error("Error fetching photos:", error);
-        }
-    },[userId, trip_name, day, deleteOpen]);
-
-    useEffect(()=>{
-        fetchLog();
-        fetchPhotos();
-    },[fetchLog,fetchPhotos])
-
-
-    // The editor autosaves title/location/entry text and photos as the user
-    // works, so "Done" only needs to refresh this page's view and close —
-    // no redundant save call, no artificial delay before closing.
-    const handleSubmit = useCallback(
-        async () => {
-          await fetchLog();
-          await fetchPhotos();
-          setDrawerOpen(false);
-          setDialogueOpen(false);
-        },
-        [fetchLog, fetchPhotos]
-      );
-
-    async function deleteImage(imageURL:string,idx:number) {
-        // console.log(imageURL);
-        try{
-            if(userId){
-                await deletePhotos({trip_name,day,imageURL});
-                console.log("Photo deleted")
-                toast({ duration: 2000, title: "Photo deleted successfully!" });
-                handleDialogOpen(idx, false);
-                fetchPhotos();
-            }
-        }
-        catch(error){
-            console.error("Unexpected Error:", error);
-            toast({ variant: "destructive", title: "An unexpected error occurred." });
-        }
-
-    }
+    const filesFrom = (list?: FileList | null) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
     return(
-        <div className="w-full">
-            <BlurFade delay={0.25} inView>
-                <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-6" style={{minHeight:"calc(100vh - 90px)"}}>
-                    <button className="font-mono-label flex flex-row items-center gap-1 text-xs uppercase text-muted-foreground hover:text-foreground" onClick={handleBackClick}>
-                        <IconArrowLeft className="inline h-4 w-4"/>
-                        <span>Back</span>
-                    </button>
-                    {!logPresent ? (
-                    <div className="mt-10 text-center">
-                        <p className="font-mono-label text-xs uppercase text-muted-foreground">{new Date(datestring).toDateString()}</p>
-                        <EmptyState
-                          title="Nothing recorded for this day."
-                          className=""
-                        />
+        <div
+            className="w-full"
+            onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+            onDragLeave={(e) => { if (!e.relatedTarget) setDragging(false); }}
+            onDrop={(e) => {
+                setDragging(false);
+                if (e.defaultPrevented) return; // the editor already took it
+                e.preventDefault();
+                addPhotos(filesFrom(e.dataTransfer.files));
+            }}
+            onPaste={(e) => {
+                const files = filesFrom(e.clipboardData.files);
+                if (e.defaultPrevented || !files.length) return;
+                addPhotos(files);
+            }}
+        >
+            {dragging && (
+                <div className="pointer-events-none fixed inset-3 z-40 flex items-center justify-center rounded-lg border-2 border-dashed border-[hsl(var(--seal))] bg-background/60">
+                    <p className="font-mono-label text-xs uppercase text-foreground">Drop to add photos</p>
+                </div>
+            )}
+            <BlurFade delay={0.15} inView>
+                <div className="mx-auto max-w-2xl px-5 pt-6 sm:px-8" style={{minHeight:"calc(100vh - 90px)"}}>
+                    <div className="flex items-center justify-between">
+                        <button className="font-mono-label flex items-center gap-1 text-xs uppercase text-muted-foreground hover:text-foreground" onClick={() => navigate(-1)}>
+                            <IconArrowLeft className="h-4 w-4"/> Back
+                        </button>
+                        <p aria-live="polite" className="font-mono-label text-[11px] uppercase text-muted-foreground">
+                            {saveStatus === "saving" ? "Saving…" : saveStatus === "error" ? "Not saved — retrying on next edit" : pending.length ? "Uploading…" : "Saved"}
+                        </p>
                     </div>
-                    ) :
-                    (
-                    <div className="mt-8">
-                        <div className="text-center">
-                            <p className="font-mono-label text-xs uppercase text-muted-foreground">{new Date(datestring).toDateString()}</p>
-                            <h1 className="mt-2 font-serif-display text-3xl italic">{log?.title}</h1>
-                        </div>
-                        <div className="ruled font-entry mt-8 leading-[1.85rem]" dangerouslySetInnerHTML={{__html:`${log?.entry}`}}/>
 
-                        {photos && photos.length > 0 && (
-                        <div className="mt-10 flex flex-wrap justify-center gap-6 border-t border-border pt-8">
-                            {photos?.map((photo,idx)=>{
-                                return (
-                                <BlurFade key={idx} inView delay={0.25+ idx * 0.05}>
-                                    <div className="relative w-40 border border-border bg-card p-2 shadow-sm">
-                                        <span className="absolute -left-1 -top-1 h-3 w-3 border-l border-t border-accent" />
-                                        <span className="absolute -bottom-1 -right-1 h-3 w-3 border-b border-r border-accent" />
-                                        <img
-                                            src={photo}
-                                            className="aspect-square w-full cursor-zoom-in object-cover"
-                                            key={`Picture ${idx}`}
-                                            onClick={() => setViewerIndex(idx)}
-                                        />
-                                        <Dialog key={`Dialog ${idx}`} open={deleteOpen[idx]||false} onOpenChange={(isOpen) => handleDialogOpen(idx, isOpen)}>
-                                            <DialogTrigger asChild>
-                                                <button className="absolute right-1 top-1 rounded-sm bg-card/80 p-0.5 text-muted-foreground"><IconDotsVertical className="h-4 w-4"/></button>
-                                            </DialogTrigger>
-                                            <DialogContent className="w-[80vw] lg:w-[25vw] rounded-sm">
-                                                <DialogHeader>
-                                                    <DialogTitle className="font-serif-display italic">Delete Picture {idx+1}</DialogTitle>
-                                                    <DialogDescription>
-                                                        Are you sure you want to delete this picture? This action cannot be undone.
-                                                    </DialogDescription>
-                                                </DialogHeader>
-                                                <div className="flex gap-3">
-                                                    <Button onClick={()=>{deleteImage(photo,idx)}} className="font-mono-label w-full rounded-sm bg-[hsl(var(--seal))] text-xs uppercase text-[hsl(var(--seal-foreground))]">Delete</Button>
-                                                </div>
-                                            </DialogContent>
-                                        </Dialog>
-                                    </div>
-                                </BlurFade>
-                                );
-                            })}
-                        </div>
-                        )}
+                    {draft && (
+                    <div className="mt-12 pb-24">
+                        <p className="font-mono-label text-xs uppercase text-muted-foreground">
+                            Day {day} · {new Date(datestring).toDateString()}
+                        </p>
+                        <input
+                            aria-label="Title"
+                            className="font-serif-display mt-2 w-full bg-transparent text-4xl leading-tight placeholder:text-muted-foreground/40 focus:outline-none sm:text-5xl"
+                            placeholder="Untitled"
+                            value={draft.title}
+                            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                        />
+                        <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+                            <IconMapPin className="h-4 w-4 shrink-0"/>
+                            <input
+                                aria-label="Location"
+                                className="w-full bg-transparent placeholder:text-muted-foreground/50 focus:text-foreground focus:outline-none"
+                                placeholder="Add a location"
+                                value={draft.loc}
+                                onChange={(e) => setDraft({ ...draft, loc: e.target.value })}
+                            />
+                        </label>
+                        <hr className="my-8 border-border/60"/>
+                        <Tiptap
+                            content={initialEntry}
+                            onChange={(entry) => setDraft((d) => d && { ...d, entry })}
+                            onFiles={addPhotos}
+                        />
+                        <hr className="my-10 border-border/60"/>
+                        <PhotoGrid photos={photos} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos}/>
                     </div>
                     )}
-
-
-
                 </div>
             </BlurFade>
             <PhotoViewer
-                photos={photos || []}
+                photos={photos}
                 index={viewerIndex}
                 onClose={() => setViewerIndex(null)}
                 onNavigate={setViewerIndex}
+                onDelete={deletePhoto}
             />
-            <div className={isDesktop?"":"hidden"}>
-                <Dialog open={dialogueOpen} onOpenChange={setDialogueOpen}>
-                    <DialogTrigger asChild className="fixed bottom-20 sm:bottom-7 right-4 sm:right-6 flex h-14 w-14 items-center justify-center rounded-full bg-[hsl(var(--seal))] text-[hsl(var(--seal-foreground))] shadow-lg transition-transform hover:scale-105">
-                        <button type="button">
-                            <IconPencil/>
-                        </button>
-                    </DialogTrigger>
-                    <DialogContent className="h-7/12 max-w-[80vw]" aria-describedby="content">
-                        <DialogHeader>
-                            <DialogTitle className="mb-3 font-serif-display italic">Edit Log</DialogTitle>
-                            <EditLog
-                                day={day}
-                                trip_name={trip_name}
-                                logContent={log?.entry||""}
-                                title={log?.title|| `Day ${day}`}
-                                loc={log?.location}
-                                onSubmit={handleSubmit}
-                                onUpload={fetchPhotos}
-                                />
-                        </DialogHeader>
-                    </DialogContent>
-                </Dialog>
-            </div>
-            <div className={isDesktop?"hidden":""}>
-                <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
-                    <DrawerTrigger asChild className="fixed bottom-20 sm:bottom-7 right-4 sm:right-6 flex h-14 w-14 items-center justify-center rounded-full bg-[hsl(var(--seal))] text-[hsl(var(--seal-foreground))] shadow-lg transition-transform hover:scale-105">
-                        <button type="button">
-                            <IconPencil/>
-                        </button>
-                    </DrawerTrigger>
-                    <DrawerContent className="h-full w-full">
-                        <DrawerHeader>
-                            <DrawerTitle className="font-serif-display italic">Edit Log</DrawerTitle>
-                            <EditLog
-                                day={day}
-                                trip_name={trip_name}
-                                logContent={log?.entry||""}
-                                title={log?.title|| `Day ${day}`}
-                                loc={log?.location}
-                                onSubmit={handleSubmit}
-                                onUpload={fetchPhotos}
-                                />
-                        </DrawerHeader>
-                    </DrawerContent>
-                </Drawer>
-            </div>
         </div>
     )
 }

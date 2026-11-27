@@ -5,6 +5,19 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-11-27
+### Changed
+- The day page is now the editor, Notion-style. Instead of opening a pop-up to edit, you click the title, the location, or the text and type. Everything saves automatically, and a quiet "Saving… / Saved" shows top right.
+- The formatting toolbar is gone. Select text to get bold, italic, underline, strikethrough, link, text colour, heading and quote. Text colour is now a choice of red, blue or green (picked to read well in light and dark mode), plus a reset to the default colour, instead of a free colour picker. Enter now starts a new paragraph, and a "+" on empty lines adds headings, bullet lists, quotes and dividers.
+- A day's photos now show at the end of the entry as a grid of small square thumbnails (3 across on phones, 4 on larger screens), instead of a row of framed prints.
+### Added
+- Add photos with the "+" tile at the end of the grid, or by dropping or pasting them anywhere on the page. Each photo appears as a placeholder right away and fills in when its upload finishes.
+- Delete a photo from the full-screen viewer, after a confirmation. It also disappears from the map.
+### Fixed
+- Black or near-black text from older entries was invisible in dark mode. It now shows in the normal text colour there.
+### Removed
+- The pencil button and the edit pop-up / drawer.
+
 ## [1.3.2] - 2026-11-27
 ### Fixed
 - On phones, a day's title and location in the trip's day list were squeezed into one line and cut short. The location now sits under the title, so each gets the full width, and the day number and spacing take less room. Larger screens keep the location on the right.

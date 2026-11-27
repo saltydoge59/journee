@@ -130,9 +130,9 @@ export const insertPhotos = async ({
   trip_name: string;
   day: number;
   imageURL: string;
-  lat: number;
-  long: number;
-  area: string;
+  lat: number | null;
+  long: number | null;
+  area: string | null;
 }) => {
   const res = await fetch("/api/photos", {
     method: "POST",

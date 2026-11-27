@@ -1,18 +1,23 @@
 "use client"
 
-import { useEffect, useCallback } from "react";
-import { IconX, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { useEffect, useCallback, useState } from "react";
+import { IconX, IconChevronLeft, IconChevronRight, IconTrash } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 interface PhotoViewerProps {
   photos: string[];
   index: number | null;
   onClose: () => void;
   onNavigate: (index: number) => void;
+  /** When given, shows a delete button (with a confirm step). */
+  onDelete?: (index: number) => void;
 }
 
-export default function PhotoViewer({ photos, index, onClose, onNavigate }: PhotoViewerProps) {
+export default function PhotoViewer({ photos, index, onClose, onNavigate, onDelete }: PhotoViewerProps) {
   const open = index !== null;
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const goPrev = useCallback(() => {
     if (index === null) return;
@@ -25,7 +30,7 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate }: Phot
   }, [index, photos.length, onNavigate]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || confirmOpen) return; // the confirm dialog owns the keyboard while it is up
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowLeft") goPrev();
@@ -33,9 +38,10 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate }: Phot
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [open, onClose, goPrev, goNext]);
+  }, [open, confirmOpen, onClose, goPrev, goNext]);
 
   return (
+    <>
     <AnimatePresence>
       {open && index !== null && (
         <motion.div
@@ -45,6 +51,15 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate }: Phot
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
           onClick={onClose}
         >
+          {onDelete && (
+            <button
+              aria-label="Delete photo"
+              onClick={(e) => { e.stopPropagation(); setConfirmOpen(true); }}
+              className="absolute right-16 top-4 rounded-sm bg-white/10 p-2 text-white/80 hover:bg-white/20 hover:text-white"
+            >
+              <IconTrash className="h-5 w-5" />
+            </button>
+          )}
           <button
             aria-label="Close"
             onClick={onClose}
@@ -92,5 +107,24 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate }: Phot
         </motion.div>
       )}
     </AnimatePresence>
+    {/* Outside the overlay so clicks in the dialog don't bubble up and close the viewer. */}
+    <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <DialogContent className="w-[85vw] max-w-sm rounded-sm">
+        <DialogHeader>
+          <DialogTitle className="font-serif-display italic">Delete this photo?</DialogTitle>
+          <DialogDescription>It will also disappear from the map. This can't be undone.</DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-3">
+          <Button variant="outline" className="font-mono-label w-full rounded-sm text-xs uppercase" onClick={() => setConfirmOpen(false)}>Cancel</Button>
+          <Button
+            className="font-mono-label w-full rounded-sm bg-[hsl(var(--seal))] text-xs uppercase text-[hsl(var(--seal-foreground))]"
+            onClick={() => { setConfirmOpen(false); if (index !== null) onDelete?.(index); }}
+          >
+            Delete
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
