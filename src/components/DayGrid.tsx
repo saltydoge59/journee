@@ -15,7 +15,9 @@ export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
       <div className="mx-auto mt-8 max-w-3xl px-4 sm:px-6">
         <div className="border-t border-border">
           {daysArray.map((day, index) => {
-            const hasEntry = logs[index]?.entry != null;
+            // Match by day number, not array position: a day can have several log rows (left over from a deleted same-name trip).
+            const log = logs.find((l) => l.day === index + 1 && l.entry != null) ?? logs.find((l) => l.day === index + 1);
+            const hasEntry = log?.entry != null;
             return (
               <Link
                 key={index}
@@ -47,12 +49,12 @@ export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
                     hasEntry ? "text-foreground" : "italic text-muted-foreground/70"
                   )}
                 >
-                  {hasEntry ? (logs[index]?.title || "Untitled day") : "Nothing recorded"}
+                  {hasEntry ? (log?.title || "Untitled day") : "Nothing recorded"}
                 </span>
-                {logs[index]?.location && (
+                {log?.location && (
                   <span className="ml-auto flex max-w-[40%] shrink-0 items-center gap-1 font-mono-label text-xs text-muted-foreground">
                     <IconMapPin aria-hidden className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{logs[index].location}</span>
+                    <span className="truncate">{log.location}</span>
                   </span>
                 )}
               </Link>

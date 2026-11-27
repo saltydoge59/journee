@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-11-27
+### Fixed
+- Deleting a trip now also deletes its day logs and photos. Before, they were left behind, so a new trip with the same name inherited them and got duplicate rows per day. That made a day's title and location show up on other days in the day list.
+- The day list now matches logs to days by day number instead of list position, so trips that already have leftover rows display correctly.
+
 ## [1.3.0] - 2026-11-27
 ### Added
 - The trip's day list now shows each day's location (the one set in the day editor) on the right of the row, so you can see where you were on which day at a glance. This replaces the hover-only "open →" hint.

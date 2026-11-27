@@ -164,9 +164,16 @@ trips.delete("/", async (c) => {
 
   const { trip_name } = await c.req.json<{ trip_name: string }>();
 
-  await c.env.DB.prepare("DELETE FROM trips WHERE user_id = ? AND trip_name = ?")
-    .bind(userId, trip_name)
-    .run();
+  // Logs/photos are keyed by trip_name, so leftovers would be inherited (and duplicated)
+  // by a new trip with the same name.
+  // ponytail: R2 photo objects are left behind; delete them too if bucket size matters.
+  await c.env.DB.batch(
+    [
+      "DELETE FROM trips WHERE user_id = ? AND trip_name = ?",
+      "DELETE FROM logs WHERE user_id = ? AND trip = ?",
+      "DELETE FROM photos WHERE user_id = ? AND trip_name = ?",
+    ].map((sql) => c.env.DB.prepare(sql).bind(userId, trip_name))
+  );
 
   return c.json({ ok: true });
 });
