@@ -26,9 +26,9 @@ export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
                   trip: tripName,
                   num: String(Number(index) + 1),
                 })}`}
-                className="group flex items-baseline gap-4 border-b border-border py-3 transition-colors hover:bg-secondary/60"
+                className="group flex items-baseline gap-2.5 border-b border-border py-3 transition-colors hover:bg-secondary/60 sm:gap-4"
               >
-                <span className="font-mono-label w-10 shrink-0 text-xs tabular-nums text-muted-foreground">
+                <span className="font-mono-label w-5 shrink-0 text-xs tabular-nums text-muted-foreground sm:w-10">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span
@@ -40,23 +40,26 @@ export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
                       : "border-muted-foreground/40 bg-transparent"
                   )}
                 />
-                <span className="font-mono-label text-xs text-muted-foreground">
+                <span className="font-mono-label shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                   {day.toLocaleDateString("en-us", { month: "short", day: "numeric" })}
                 </span>
-                <span
-                  className={cn(
-                    "truncate text-base",
-                    hasEntry ? "text-foreground" : "italic text-muted-foreground/70"
-                  )}
-                >
-                  {hasEntry ? (log?.title || "Untitled day") : "Nothing recorded"}
-                </span>
-                {log?.location && (
-                  <span className="ml-auto flex max-w-[40%] shrink-0 items-center gap-1 font-mono-label text-xs text-muted-foreground">
-                    <IconMapPin aria-hidden className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{log.location}</span>
+                {/* Phones: location stacks under the title so each gets the full row width. sm+: location sits on the right. */}
+                <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-4">
+                  <span
+                    className={cn(
+                      "truncate text-base",
+                      hasEntry ? "text-foreground" : "italic text-muted-foreground/70"
+                    )}
+                  >
+                    {hasEntry ? (log?.title || "Untitled day") : "Nothing recorded"}
                   </span>
-                )}
+                  {log?.location && (
+                    <span className="flex min-w-0 items-center gap-1 font-mono-label text-xs text-muted-foreground sm:ml-auto sm:max-w-[40%] sm:shrink-0">
+                      <IconMapPin aria-hidden className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{log.location}</span>
+                    </span>
+                  )}
+                </span>
               </Link>
             );
           })}

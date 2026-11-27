@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] - 2026-11-27
+### Fixed
+- On phones, a day's title and location in the trip's day list were squeezed into one line and cut short. The location now sits under the title, so each gets the full width, and the day number and spacing take less room. Larger screens keep the location on the right.
+
 ## [1.3.1] - 2026-11-27
 ### Fixed
 - Deleting a trip now also deletes its day logs and photos. Before, they were left behind, so a new trip with the same name inherited them and got duplicate rows per day. That made a day's title and location show up on other days in the day list.
