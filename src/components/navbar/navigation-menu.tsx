@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { NavigationMenu, NavigationMenuItem} from "../ui/navigation-menu";
 import { UserButton } from "@clerk/react";
 import { ModeToggle } from "../mode-toggle/toggle";
-import { IconMapQuestion, IconPlaneDeparture } from "@tabler/icons-react";
+import { IconPlaneDeparture } from "@tabler/icons-react";
 import { useState, useEffect } from "react";
 
 export default function Navbar(){
@@ -15,8 +15,6 @@ export default function Navbar(){
     useEffect(() => {
         if (pathname === '/trips') {
             setPage('Trips');
-        } else if (pathname === '/snapspot') {
-            setPage('Snapspot');
         }
     }, [pathname]);
     
@@ -30,11 +28,6 @@ export default function Navbar(){
                     <NavigationMenuItem className={`font-mono-label mx-4 text-xs uppercase ${page==="Trips"?"text-primary":"text-muted-foreground hover:text-foreground"}`}>
                         <Link to="/trips">
                             Trips
-                        </Link>
-                    </NavigationMenuItem>
-                    <NavigationMenuItem className={`font-mono-label mx-4 text-xs uppercase ${page==="Snapspot"?"text-primary":"text-muted-foreground hover:text-foreground"}`}>
-                        <Link to="/snapspot">
-                            Snapspot
                         </Link>
                     </NavigationMenuItem>
                 </div>
@@ -65,14 +58,6 @@ export default function Navbar(){
                             <IconPlaneDeparture/>
                         </Link>
                         <span>Trips</span>
-                    </div>
-                </NavigationMenuItem>
-                <NavigationMenuItem className="mx-4">
-                    <div className={`flex flex-col items-center font-mono-label text-[11px] uppercase ${page=="Snapspot"?"text-primary":"text-muted-foreground"}`}>
-                        <Link to='/snapspot' onClick={()=>setPage('Snapspot')}>
-                            <div><IconMapQuestion/></div>
-                        </Link>
-                        <span>Snapspot</span>
                     </div>
                 </NavigationMenuItem>
                 <NavigationMenuItem className="mx-4">

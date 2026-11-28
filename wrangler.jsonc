@@ -29,9 +29,6 @@
       "bucket_name": "journee-media",
     },
   ],
-  "ai": {
-    "binding": "AI",
-  },
   "vars": {
     "MEDIA_PUBLIC_BASE": "https://journee-media.curteisyang.uk",
   },

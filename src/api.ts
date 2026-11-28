@@ -123,20 +123,14 @@ export const insertPhotos = async ({
   trip_name,
   day,
   imageURL,
-  lat,
-  long,
-  area,
 }: {
   trip_name: string;
   day: number;
   imageURL: string;
-  lat: number | null;
-  long: number | null;
-  area: string | null;
 }) => {
   const res = await fetch("/api/photos", {
     method: "POST",
-    body: JSON.stringify({ trip_name, day, imageURL, lat, long, area }),
+    body: JSON.stringify({ trip_name, day, imageURL }),
   });
   return json(res);
 };
@@ -157,25 +151,6 @@ export const deletePhotos = async ({
   return json(res);
 };
 
-export const updateLatLong = async ({
-  trip_name,
-  imageURL,
-  lat,
-  long,
-  area,
-}: {
-  trip_name: string;
-  imageURL: string;
-  lat: number;
-  long: number;
-  area: string;
-}) => {
-  const res = await fetch("/api/photos", {
-    method: "PATCH",
-    body: JSON.stringify({ trip_name, imageURL, lat, long, area }),
-  });
-  return json(res);
-};
 
 export const uploadBackground = async (file: File, bucketName: string) => {
   const form = new FormData();
@@ -200,21 +175,4 @@ export const uploadPhotos = async (
   const res = await fetch("/api/upload", { method: "POST", body: form });
   const { imageURL } = await json(res);
   return imageURL as string;
-};
-
-export const getPhotoLocation = async (photo: File, location: string) => {
-  const form = new FormData();
-  form.append("mode", "photo");
-  form.append("photo", photo);
-  form.append("location", location);
-  const res = await fetch("/api/geo", { method: "POST", body: form });
-  return json(res);
-};
-
-export const getCoords = async (location: string) => {
-  const form = new FormData();
-  form.append("mode", "text");
-  form.append("location", location);
-  const res = await fetch("/api/geo", { method: "POST", body: form });
-  return json(res);
 };

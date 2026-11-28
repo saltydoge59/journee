@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-11-28
+### Removed
+- The Snapspot map page and its link in the navigation bar.
+- Automatic location lookup for uploaded photos. Photos now save straight away without waiting on a location guess.
+
 ## [1.5.0] - 2026-11-27
 ### Changed
 - Adding a trip now happens in a dialog on the Trips page instead of a separate page. The dialog closes as soon as you hit "Add Trip" and the new trip appears straight away with a "Saving…" label while it finishes in the background.

@@ -22,10 +22,6 @@ For user authentication, Journee utilizes Apple/Google Authentication.
 -   Easily organise your trips and journal entries by date with a built-in, intuitive text editor. Color, decorate and add links to your text as you wish!
 -   Relive your adventures by including photos in your journal.
 
-#### 2) **🗺️ Snapspot 🗺️**
-- Explore your travels through a dynamic map that connects your photos to their locations.
-- Easily find specific moments with trip and day filters. 
-
 
 ## 📚 Technology Stack
 
@@ -37,13 +33,6 @@ Journee leverages modern web development frameworks and APIs to provide a seamle
     -   **Aceternity** and **Shadcn** for smooth animations and additional UI elements.
     -   **Material UI** components for a polished and accessible user interface.
 -   **Authentication:** Clerk is integrated to handle secure and streamlined user authentication.
-
-### 🔗 Integrated APIs
-
-Planty integrates several external APIs to provide enhanced functionality:
-
--   **Google Maps API:** [Google Maps API Documentation](https://developers.google.com/maps/documentation/places/web-service) for a dynamic map display.
--   **Cloudflare Workers AI:** [Workers AI Documentation](https://developers.cloudflare.com/workers-ai/) for the text and vision models used to generate location coordinates of uploaded photos.
 
 ## 🏷️ Versioning
 

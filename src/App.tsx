@@ -9,7 +9,6 @@ import SignUpPage from "@/routes/SignUpPage";
 import Trips from "@/routes/Trips";
 import Dates from "@/routes/Dates";
 import Day from "@/routes/Day";
-import Snapspot from "@/routes/Snapspot";
 
 function ProtectedLayout() {
   return (
@@ -43,7 +42,6 @@ export default function App() {
                 <Route path="/trips" element={<Trips />} />
                 <Route path="/dates" element={<Dates />} />
                 <Route path="/day" element={<Day />} />
-                <Route path="/snapspot" element={<Snapspot />} />
               </Route>
             </Routes>
           </div>

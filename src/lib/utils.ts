@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 // Shrink phone photos before they leave the device. createImageBitmap applies
-// EXIF orientation by default; EXIF itself is dropped (the vision model only sees pixels).
+// EXIF orientation by default; EXIF metadata is dropped.
 // Anything undecodable (e.g. HEIC in Chrome) or not actually smaller goes up untouched.
 export async function resizeImage(file: File, maxEdge = 2048): Promise<File> {
   try {

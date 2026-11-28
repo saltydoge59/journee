@@ -4,7 +4,7 @@ import { useSearchParams, useNavigate } from "react-router-dom"
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@clerk/react";
 import { useAutosave } from "react-autosave";
-import { editLog, getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos, getPhotoLocation } from "@/api"
+import { editLog, getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos } from "@/api"
 import { resizeImage } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import Tiptap from "@/components/Tiptap";
@@ -69,19 +69,14 @@ export default function Day() {
     // Each file gets a placeholder tile at once, then becomes a real photo (or a toast on failure).
     const addPhotos = (files: File[]) => {
         if (!userId) return;
-        // ponytail: no concurrency cap; add a pool of ~4 if bulk drops hit Workers AI rate limits.
         for (const file of files.filter((f) => f.type.startsWith("image/"))) {
             const tile = { id: crypto.randomUUID(), preview: URL.createObjectURL(file) };
             setPending((p) => [...p, tile]);
             (async () => {
                 try {
                     const small = await resizeImage(file);
-                    // Location is a nice-to-have: a failed lookup saves the photo without one.
-                    const [geo, imageURL] = await Promise.all([
-                        getPhotoLocation(small, draft?.loc ?? "").catch((e) => { console.warn(`No location for ${file.name}:`, e); return null; }),
-                        uploadPhotos(day, trip_name, small, "photos"),
-                    ]);
-                    await insertPhotos({ trip_name, day, imageURL, lat: geo?.coordinates?.[0] ?? null, long: geo?.coordinates?.[1] ?? null, area: geo?.area ?? null });
+                    const imageURL = await uploadPhotos(day, trip_name, small, "photos");
+                    await insertPhotos({ trip_name, day, imageURL });
                     setPhotos((p) => [...p, imageURL]);
                 } catch (error) {
                     console.error("Error uploading photo:", error);
