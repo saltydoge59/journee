@@ -177,13 +177,24 @@ export const uploadPhotos = async (
   return imageURL as string;
 };
 
-// Returns the raw Response so the caller can stream the SSE body.
-export const chat = async (messages: { role: "user" | "assistant"; content: string }[]) => {
+// Streams the SSE body of an answer. No id = start a new chat (its id is the first event).
+export const chat = async ({ id, message, signal }: { id?: string; message: string; signal?: AbortSignal }) => {
   const res = await fetch("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ id, message }),
+    signal,
   });
   if (!res.ok || !res.body) throw new Error(await res.text());
   return res.body;
+};
+
+export const listChats = async (): Promise<{ id: string; title: string; updated_at: string }[]> =>
+  json(await fetch("/api/chat"));
+
+export const getChat = async (id: string) => json(await fetch(`/api/chat/${encodeURIComponent(id)}`));
+
+export const deleteChat = async (id: string) => {
+  const res = await fetch(`/api/chat/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(await res.text());
 };

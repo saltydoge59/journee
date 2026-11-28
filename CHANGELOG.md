@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-11-28
+### Added
+- Ask now keeps your chats. Past conversations are listed in a sidebar (a history button on mobile), each with a short AI-written title, and you can reopen, continue, or delete them.
+- Each chat has its own link, so going back from a day card returns you to the conversation.
+
+### Fixed
+- Answers write dates like "3 Apr 2025", and the dates now match your logs. Previously a date could be off by a day.
+- Day cards under an answer now show only the days that answer mentions.
+
 ## [1.7.0] - 2026-11-28
 ### Added
 - **Ask**: a new chat page (in the navigation bar) where you can ask questions about your own travel logs, like "When did I go to Kyoto?". Answers come only from what you've written, name the trip and date, and stream in as they're written.

@@ -44,6 +44,7 @@ export default function App() {
                 <Route path="/dates" element={<Dates />} />
                 <Route path="/day" element={<Day />} />
                 <Route path="/chat" element={<Chat />} />
+                <Route path="/chat/:id" element={<Chat />} />
               </Route>
             </Routes>
           </div>

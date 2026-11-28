@@ -15,7 +15,7 @@ export default function Navbar(){
     useEffect(() => {
         if (pathname === '/trips') {
             setPage('Trips');
-        } else if (pathname === '/chat') {
+        } else if (pathname.startsWith('/chat')) {
             setPage('Ask');
         }
     }, [pathname]);
