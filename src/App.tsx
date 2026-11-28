@@ -9,6 +9,7 @@ import SignUpPage from "@/routes/SignUpPage";
 import Trips from "@/routes/Trips";
 import Dates from "@/routes/Dates";
 import Day from "@/routes/Day";
+import Chat from "@/routes/Chat";
 
 function ProtectedLayout() {
   return (
@@ -42,6 +43,7 @@ export default function App() {
                 <Route path="/trips" element={<Trips />} />
                 <Route path="/dates" element={<Dates />} />
                 <Route path="/day" element={<Day />} />
+                <Route path="/chat" element={<Chat />} />
               </Route>
             </Routes>
           </div>

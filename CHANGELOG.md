@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-11-28
+### Added
+- **Ask**: a new chat page (in the navigation bar) where you can ask questions about your own travel logs, like "When did I go to Kyoto?". Answers come only from what you've written, name the trip and date, and stream in as they're written.
+- Each answer shows cards for the days it used. Tap one to open that day's log.
+
 ## [1.6.0] - 2026-11-28
 ### Removed
 - The Snapspot map page and its link in the navigation bar.

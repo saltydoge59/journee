@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { NavigationMenu, NavigationMenuItem} from "../ui/navigation-menu";
 import { UserButton } from "@clerk/react";
 import { ModeToggle } from "../mode-toggle/toggle";
-import { IconPlaneDeparture } from "@tabler/icons-react";
+import { IconPlaneDeparture, IconSparkles } from "@tabler/icons-react";
 import { useState, useEffect } from "react";
 
 export default function Navbar(){
@@ -15,6 +15,8 @@ export default function Navbar(){
     useEffect(() => {
         if (pathname === '/trips') {
             setPage('Trips');
+        } else if (pathname === '/chat') {
+            setPage('Ask');
         }
     }, [pathname]);
     
@@ -28,6 +30,11 @@ export default function Navbar(){
                     <NavigationMenuItem className={`font-mono-label mx-4 text-xs uppercase ${page==="Trips"?"text-primary":"text-muted-foreground hover:text-foreground"}`}>
                         <Link to="/trips">
                             Trips
+                        </Link>
+                    </NavigationMenuItem>
+                    <NavigationMenuItem className={`font-mono-label mx-4 text-xs uppercase ${page==="Ask"?"text-primary":"text-muted-foreground hover:text-foreground"}`}>
+                        <Link to="/chat">
+                            Ask
                         </Link>
                     </NavigationMenuItem>
                 </div>
@@ -58,6 +65,14 @@ export default function Navbar(){
                             <IconPlaneDeparture/>
                         </Link>
                         <span>Trips</span>
+                    </div>
+                </NavigationMenuItem>
+                <NavigationMenuItem className="mx-4">
+                    <div className={`flex flex-col items-center font-mono-label text-[11px] uppercase ${page=="Ask"?"text-primary":"text-muted-foreground"}`}>
+                        <Link to='/chat' onClick={()=>setPage('Ask')}>
+                            <IconSparkles/>
+                        </Link>
+                        <span>Ask</span>
                     </div>
                 </NavigationMenuItem>
                 <NavigationMenuItem className="mx-4">

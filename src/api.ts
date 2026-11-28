@@ -176,3 +176,14 @@ export const uploadPhotos = async (
   const { imageURL } = await json(res);
   return imageURL as string;
 };
+
+// Returns the raw Response so the caller can stream the SSE body.
+export const chat = async (messages: { role: "user" | "assistant"; content: string }[]) => {
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages }),
+  });
+  if (!res.ok || !res.body) throw new Error(await res.text());
+  return res.body;
+};
