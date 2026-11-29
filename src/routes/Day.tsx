@@ -40,7 +40,7 @@ export default function Day() {
                     getLog({ day, trip_name }),
                     getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<{ imageURL: string }[]>,
                 ]);
-                const loaded = { title: log?.title ?? "", loc: log?.location ?? "", entry: log?.entry ?? "" };
+                const loaded = { title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" };
                 saved.current = JSON.stringify(loaded);
                 setInitialEntry(loaded.entry);
                 setDraft(loaded);

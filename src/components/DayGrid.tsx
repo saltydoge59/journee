@@ -51,7 +51,7 @@ export default function DayGrid({ daysArray, tripName, logs }: DayGridProps) {
                       hasEntry ? "text-foreground" : "italic text-muted-foreground/70"
                     )}
                   >
-                    {hasEntry ? (log?.title || "Untitled day") : "Nothing recorded"}
+                    {hasEntry ? (log?.title || `Day ${index + 1}`) : "Nothing recorded"}
                   </span>
                   {log?.location && (
                     <span className="flex min-w-0 items-center gap-1 font-mono-label text-xs text-muted-foreground sm:ml-auto sm:max-w-[40%] sm:shrink-0">

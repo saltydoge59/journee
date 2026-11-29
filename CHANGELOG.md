@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.1] - 2026-11-29
+### Fixed
+- Days without a title are named "Day 1", "Day 2" and so on again, both on the day page and in the trip's day list, instead of "Untitled".
+
 ## [1.8.0] - 2026-11-28
 ### Added
 - Ask now keeps your chats. Past conversations are listed in a sidebar (a history button on mobile), each with a short AI-written title, and you can reopen, continue, or delete them.
