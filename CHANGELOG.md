@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.2] - 2026-11-29
+### Fixed
+- Ask answers about a place now stay on that place. Asking about Tarragona no longer brings in days from other stops on the same trip, while nearby places and days whose notes mention it are still included.
+- Ask understands questions about dates ("where was I between 26 and 29 Oct?") and answers from those days only.
+- Answers no longer include bits of the journal's internal line format, like "[15 Nov 2026 | Day 28]".
+- Day cards under an answer no longer show days from unrelated trips (e.g. 1 Apr when the answer said 11 Apr), and now appear when the answer writes dates like "July 28, 2025".
+
 ## [1.8.1] - 2026-11-29
 ### Fixed
 - Days without a title are named "Day 1", "Day 2" and so on again, both on the day page and in the trip's day list, instead of "Untitled".
