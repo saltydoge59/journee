@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.3] - 2026-11-30
+### Fixed
+- Ask answers now show formatting such as headings, bold text, lists and tables, instead of raw markdown symbols like "##". Longer answers that cover several days or places can now be split into headings and bullet points; short answers stay as plain sentences.
+
 ## [1.8.2] - 2026-11-29
 ### Fixed
 - Ask answers about a place now stay on that place. Asking about Tarragona no longer brings in days from other stops on the same trip, while nearby places and days whose notes mention it are still included.

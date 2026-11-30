@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useUser } from "@clerk/react";
 import { IconMapPin } from "@tabler/icons-react";
@@ -219,9 +221,14 @@ export default function Chat() {
                         className={`mt-1 h-5 w-5 shrink-0 text-violet-500 ${streaming && i === messages.length - 1 ? "animate-pulse" : ""}`}
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="whitespace-pre-wrap leading-relaxed">
-                          {m.content || <span className="text-muted-foreground">Looking through your logs…</span>}
-                        </div>
+                        {m.content ? (
+                          // ponytail: hand-rolled styles, swap for @tailwindcss/typography `prose` if this list grows
+                          <div className="space-y-3 leading-relaxed [&_a]:underline [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_table]:w-full [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_ul]:list-disc [&_ul]:pl-6">
+                            <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">Looking through your logs…</span>
+                        )}
                         {!!m.sources?.length && (
                           <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
                             {m.sources.map((s) => (

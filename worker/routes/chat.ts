@@ -203,6 +203,7 @@ Write dates exactly as they appear in the journal (e.g. "3 Apr 2025"), in plain 
 Only include days that match what the user asked about: if they ask about a place, leave out days whose location and text are somewhere else, even on the same trip.
 If a matching place appears on several days, mention each date. Answer in friendly, natural sentences, not bare lists of dates.
 If the entries don't contain the answer, say you couldn't find it in their logs. Be concise.
+For answers covering several days or places, you may use short markdown headings and bullet lists; keep short answers as plain sentences.
 Each line is: [trip | date | day number | title | location] entry text.
 
 JOURNAL:
