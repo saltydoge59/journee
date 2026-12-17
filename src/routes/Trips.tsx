@@ -6,6 +6,7 @@ import BlurFade from "@/components/ui/blur-fade";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import EmptyState from "@/components/EmptyState";
+import LoadingState from "@/components/LoadingState";
 import TripCard from "@/components/TripCard";
 import FloatingActionButton from "@/components/FloatingActionButton";
 import AddTripDialog, { NewTrip } from "@/components/AddTripDialog";
@@ -18,6 +19,9 @@ export default function Trips() {
     const username = user?.username;
     const [trips, setTrips] = useState<Trip[]>([]);
     const [dialogOpen, setDialogOpen] = useState(false);
+    // Until the first fetch settles, "no trips" is unknown, not empty.
+    const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         const initializeUserAndFetchTrips = async () => {
@@ -27,19 +31,16 @@ export default function Trips() {
                 console.log("User inserted successfully");
               }
               const trips = await getTrips(); // Fetch trips
-              if (trips) {
-                setTrips(trips);
-                console.log(trips);
-              } else {
-                console.error("No trips found.");
-              }
+              setTrips(trips ?? []);
+              setStatus("ready");
           } catch (error) {
             console.error("Error during initialization:", error);
+            setStatus((s) => (s === "ready" ? s : "error"));
           }
         };
 
         initializeUserAndFetchTrips();
-      }, [username]); // Dependencies
+      }, [username, attempt]); // Dependencies
 
     // Optimistic: card appears immediately while the cover upload + insert run in the background.
     async function addTrip({ trip_name, date_range, file }: NewTrip) {
@@ -71,11 +72,26 @@ export default function Trips() {
     return (
 
     <div className="h-full w-full">
+        {status === "loading" && trips.length === 0 && (
+          <BlurFade delay={0.15} className="h-full">
+            <LoadingState />
+          </BlurFade>
+        )}
+        {status === "error" && trips.length === 0 && (
+          <EmptyState
+            title="Couldn't load your trips."
+            actionText="Try again"
+            onAction={() => {
+              setStatus("loading");
+              setAttempt((n) => n + 1);
+            }}
+          />
+        )}
         <EmptyState
           title="No trips recorded yet."
           actionText="Add Trip"
           onAction={() => setDialogOpen(true)}
-          className={trips.length !== 0 ? "hidden" : ""}
+          className={status !== "ready" || trips.length !== 0 ? "hidden" : ""}
         />
         <BlurFade delay={0.25} inView className={`${trips.length!==0?"":"hidden"} h-full`}>
             <div className="flex h-full flex-wrap content-start justify-center">

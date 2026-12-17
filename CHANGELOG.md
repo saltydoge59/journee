@@ -5,6 +5,27 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.4] - 2026-12-17
+### Fixed
+- The Trips page no longer flashes "No trips recorded yet." while your trips are loading. It shows a loading animation instead: a paper plane flying a dotted route. With reduced motion turned on, the route stays still.
+- If your trips can't be loaded, the page now says so and offers "Try again", instead of claiming you have no trips.
+
+## [1.11.3] - 2026-12-17
+### Changed
+- The New Trip dialog now has rounded corners on every screen size. On phones it previously had square corners.
+
+## [1.11.2] - 2026-12-17
+### Fixed
+- Deleting a trip now takes you straight back to your trips, with a short "Trip deleted." message, instead of waiting on a "Redirecting..." message first. The Delete button reads "Deleting…" while it works, and if it fails the message says the trip couldn't be deleted.
+
+## [1.11.1] - 2026-12-17
+### Fixed
+- On iPhone, the status bar no longer stays red after an error message (such as a failed photo upload) goes away.
+
+## [1.11.0] - 2026-12-17
+### Added
+- Swipe a message away to dismiss it: up on a phone, where messages appear at the top of the screen, or right on a larger screen, where they appear bottom-right. A short swipe springs back.
+
 ## [1.10.0] - 2026-12-17
 ### Added
 - A photo that fails to upload now stays in the day's photo grid, dimmed, with "Failed · Retry" over it. Tap it to try again, or tap the × to remove it. A retry picks up where it failed, so a photo that uploaded but didn't save isn't uploaded twice. Failed photos are kept until you leave or reload the page.

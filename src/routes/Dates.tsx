@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import * as React from "react";
-import RingLoader from "react-spinners/ClipLoader";
 import PageHeader from "@/components/PageHeader";
 import DayGrid from "@/components/DayGrid";
 import { CoverPhotoPicker } from "@/components/ui/cover-photo-picker";
@@ -48,6 +47,7 @@ export default function Dates() {
 },[userId, trip_name, start, end])
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [editOpen, setEditOpen] = useState(false)
 
   // Handle file selection
@@ -91,27 +91,21 @@ export default function Dates() {
   }
 
   async function removeTrip(){
+    setDeleting(true)
     try{
       if(userId){
         await deleteTrip({ trip_name })
-        console.log("Trip deleted successfully!")
-        toast({
-          duration:2000,
-          title:"Trip deleted successfully! Redirecting...",
-          action:<RingLoader loading={true} color={'green'}/>
-        })
-        setTimeout(()=>{
-          navigate("/trips")
-        },2000)
+        navigate("/trips")
+        toast({ duration: 2000, title: "Trip deleted." })
       }
-
     }
     catch(error){
-      console.error("Unexpected error occurred here.")
+      console.error("Failed to delete trip.", error)
       toast({
         variant:"destructive",
-        title:"An unexpected error occurred. Please wait..."
+        title:"Couldn't delete the trip. Try again."
       })
+      setDeleting(false)
     }
   }
 
@@ -197,7 +191,7 @@ export default function Dates() {
             </DialogHeader>
             <div className="flex gap-3">
                 <Button onClick={()=>{setDeleteOpen(false)}} className="font-mono-label w-full rounded-sm border border-border bg-secondary text-xs uppercase text-foreground">Close</Button>
-                <Button onClick={()=>{removeTrip()}} className="font-mono-label w-full rounded-sm bg-[hsl(var(--seal))] text-xs uppercase text-[hsl(var(--seal-foreground))]">Delete</Button>
+                <Button onClick={()=>{removeTrip()}} disabled={deleting} className="font-mono-label w-full rounded-sm bg-[hsl(var(--seal))] text-xs uppercase text-[hsl(var(--seal-foreground))]">{deleting ? "Deleting…" : "Delete"}</Button>
             </div>
             </DialogContent>
           </Dialog>
