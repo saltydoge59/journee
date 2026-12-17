@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-17
+### Added
+- A day's photos are now ordered by when they were taken, earliest first, using the time your camera saved in the photo. Photos without one (screenshots, edited or downloaded images, and photos added before this version) go after the dated ones, in the order you added them. A new upload drops straight into its place in the grid.
+
 ## [1.8.3] - 2026-11-30
 ### Fixed
 - Ask answers now show formatting such as headings, bold text, lists and tables, instead of raw markdown symbols like "##". Longer answers that cover several days or places can now be split into headings and bullet points; short answers stay as plain sentences.

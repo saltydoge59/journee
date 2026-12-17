@@ -5,13 +5,21 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@clerk/react";
 import { useAutosave } from "react-autosave";
 import { editLog, getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos } from "@/api"
-import { resizeImage } from "@/lib/utils";
+import { resizeImage, photoTakenAt } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import Tiptap from "@/components/Tiptap";
 import PhotoViewer from "@/components/PhotoViewer";
 import PhotoGrid, { type PendingPhoto } from "@/components/PhotoGrid";
 
 type Draft = { title: string; loc: string; entry: string };
+type Photo = { imageURL: string; taken_at: string | null };
+
+// Same order the server returns: oldest shot first, undated last in the order added.
+// Places a new upload among the photos already shown.
+const placePhoto = (list: Photo[], photo: Photo) => {
+    const i = photo.taken_at === null ? -1 : list.findIndex((p) => p.taken_at === null || p.taken_at > photo.taken_at!);
+    return i === -1 ? [...list, photo] : [...list.slice(0, i), photo, ...list.slice(i)];
+};
 
 export default function Day() {
     const { userId } = useAuth();
@@ -25,7 +33,7 @@ export default function Day() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [initialEntry, setInitialEntry] = useState("");
     const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
-    const [photos, setPhotos] = useState<string[]>([]);
+    const [photos, setPhotos] = useState<Photo[]>([]);
     const [pending, setPending] = useState<PendingPhoto[]>([]);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);
@@ -38,13 +46,13 @@ export default function Day() {
             try {
                 const [log, photoRows] = await Promise.all([
                     getLog({ day, trip_name }),
-                    getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<{ imageURL: string }[]>,
+                    getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>,
                 ]);
                 const loaded = { title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" };
                 saved.current = JSON.stringify(loaded);
                 setInitialEntry(loaded.entry);
                 setDraft(loaded);
-                setPhotos(photoRows.map((p) => p.imageURL));
+                setPhotos(photoRows);
             } catch (error) {
                 console.error("Error loading day:", error);
                 toast({ variant: "destructive", title: "Couldn't load this day." });
@@ -74,10 +82,10 @@ export default function Day() {
             setPending((p) => [...p, tile]);
             (async () => {
                 try {
-                    const small = await resizeImage(file);
+                    const [small, taken_at] = await Promise.all([resizeImage(file), photoTakenAt(file)]);
                     const imageURL = await uploadPhotos(day, trip_name, small, "photos");
-                    await insertPhotos({ trip_name, day, imageURL });
-                    setPhotos((p) => [...p, imageURL]);
+                    await insertPhotos({ trip_name, day, imageURL, taken_at });
+                    setPhotos((p) => placePhoto(p, { imageURL, taken_at }));
                 } catch (error) {
                     console.error("Error uploading photo:", error);
                     toast({ variant: "destructive", duration: 3000, title: `Couldn't add ${file.name}. Try again.` });
@@ -90,10 +98,10 @@ export default function Day() {
     };
 
     const deletePhoto = async (index: number) => {
-        const imageURL = photos[index];
+        const { imageURL } = photos[index];
         try {
             await deletePhotos({ trip_name, day, imageURL });
-            setPhotos((p) => p.filter((u) => u !== imageURL));
+            setPhotos((p) => p.filter((u) => u.imageURL !== imageURL));
             // Stay on the photo that slid into this slot; close when none are left.
             setViewerIndex(photos.length <= 1 ? null : Math.min(index, photos.length - 2));
             toast({ duration: 2000, title: "Photo deleted." });
@@ -103,6 +111,7 @@ export default function Day() {
         }
     };
 
+    const urls = photos.map((p) => p.imageURL);
     const filesFrom = (list?: FileList | null) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
     return(
@@ -167,13 +176,13 @@ export default function Day() {
                             onFiles={addPhotos}
                         />
                         <hr className="my-10 border-border/60"/>
-                        <PhotoGrid photos={photos} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos}/>
+                        <PhotoGrid photos={urls} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos}/>
                     </div>
                     )}
                 </div>
             </BlurFade>
             <PhotoViewer
-                photos={photos}
+                photos={urls}
                 index={viewerIndex}
                 onClose={() => setViewerIndex(null)}
                 onNavigate={setViewerIndex}

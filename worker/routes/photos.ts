@@ -4,6 +4,9 @@ import type { CloudflareBindings } from "../env";
 
 const photos = new Hono<{ Bindings: CloudflareBindings }>();
 
+// Oldest shot first; photos with no recorded time go last, in the order they were added.
+const ORDER = "ORDER BY day, taken_at IS NULL, taken_at, rowid";
+
 photos.get("/", async (c) => {
   const { userId } = getAuth(c) ?? {};
   if (!userId) return c.text("Unauthorized", 401);
@@ -16,10 +19,10 @@ photos.get("/", async (c) => {
   const query =
     end_day !== -1
       ? c.env.DB.prepare(
-          "SELECT day, imageURL FROM photos WHERE user_id = ? AND trip_name = ? AND day >= ? AND day <= ?"
+          `SELECT day, imageURL, taken_at FROM photos WHERE user_id = ? AND trip_name = ? AND day >= ? AND day <= ? ${ORDER}`
         ).bind(userId, trip_name, start_day, end_day)
       : c.env.DB.prepare(
-          "SELECT day, imageURL FROM photos WHERE user_id = ? AND trip_name = ? AND day = ?"
+          `SELECT day, imageURL, taken_at FROM photos WHERE user_id = ? AND trip_name = ? AND day = ? ${ORDER}`
         ).bind(userId, trip_name, start_day);
 
   const { results } = await query.all();
@@ -31,16 +34,17 @@ photos.post("/", async (c) => {
   const { userId } = getAuth(c) ?? {};
   if (!userId) return c.text("Unauthorized", 401);
 
-  const { trip_name, day, imageURL } = await c.req.json<{
+  const { trip_name, day, imageURL, taken_at } = await c.req.json<{
     trip_name: string;
     day: number;
     imageURL: string;
+    taken_at?: string | null;
   }>();
 
   await c.env.DB.prepare(
-    "INSERT INTO photos (user_id, day, trip_name, imageURL) VALUES (?, ?, ?, ?)"
+    "INSERT INTO photos (user_id, day, trip_name, imageURL, taken_at) VALUES (?, ?, ?, ?, ?)"
   )
-    .bind(userId, day, trip_name, imageURL)
+    .bind(userId, day, trip_name, imageURL, taken_at ?? null)
     .run();
 
   return c.json({ ok: true });

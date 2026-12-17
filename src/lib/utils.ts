@@ -22,3 +22,20 @@ export async function resizeImage(file: File, maxEdge = 2048): Promise<File> {
     return file
   }
 }
+
+// When the photo was taken, as the camera's local wall-clock time ("2026-12-17T14:03:22").
+// Read from the original file, since resizeImage drops EXIF. null when the file has no
+// date (screenshots, edited or downloaded images) or can't be parsed.
+export async function photoTakenAt(file: File): Promise<string | null> {
+  try {
+    const { default: exifr } = await import("exifr/dist/lite.esm.mjs")
+    // A top-level `pick` throws in the lite build; scope it to the EXIF block. reviveValues off
+    // keeps the raw string, since a revived Date is read in the browser's time zone, not the camera's.
+    const tags = await exifr.parse(file, { exif: { pick: ["DateTimeOriginal", "CreateDate"] }, reviveValues: false })
+    const raw: unknown = tags?.DateTimeOriginal ?? tags?.CreateDate
+    const m = typeof raw === "string" && raw.match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/)
+    return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}` : null
+  } catch {
+    return null
+  }
+}

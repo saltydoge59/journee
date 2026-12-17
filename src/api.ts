@@ -123,14 +123,16 @@ export const insertPhotos = async ({
   trip_name,
   day,
   imageURL,
+  taken_at,
 }: {
   trip_name: string;
   day: number;
   imageURL: string;
+  taken_at: string | null;
 }) => {
   const res = await fetch("/api/photos", {
     method: "POST",
-    body: JSON.stringify({ trip_name, day, imageURL }),
+    body: JSON.stringify({ trip_name, day, imageURL, taken_at }),
   });
   return json(res);
 };
