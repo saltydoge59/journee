@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.1] - 2026-12-17
+### Fixed
+- On iPhone, the status bar no longer stays red after an error message (such as a failed photo upload) goes away.
+
 ## [1.11.0] - 2026-12-17
 ### Added
 - Swipe a message away to dismiss it: up on a phone, where messages appear at the top of the screen, or right on a larger screen, where they appear bottom-right. A short swipe springs back.
