@@ -77,18 +77,26 @@ export default function Day() {
     // Each file gets a placeholder tile at once, then becomes a real photo (or a toast on failure).
     const addPhotos = (files: File[]) => {
         if (!userId) return;
+        for (const file of files.filter((f) => !f.type.startsWith("image/"))) {
+            toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${file.name}.`, description: `Not recognised as an image (type: ${file.type || "unknown"}).` });
+        }
         for (const file of files.filter((f) => f.type.startsWith("image/"))) {
             const tile = { id: crypto.randomUUID(), preview: URL.createObjectURL(file) };
             setPending((p) => [...p, tile]);
             (async () => {
+                // The failing step and reason go in the toast, so a failure can be diagnosed from a phone.
+                let step = "Preparing";
                 try {
                     const [small, taken_at] = await Promise.all([resizeImage(file), photoTakenAt(file)]);
+                    step = `Uploading (${small.size < 1e6 ? `${Math.round(small.size / 1e3)} KB` : `${(small.size / 1e6).toFixed(1)} MB`})`;
                     const imageURL = await uploadPhotos(day, trip_name, small, "photos");
+                    step = "Saving";
                     await insertPhotos({ trip_name, day, imageURL, taken_at });
                     setPhotos((p) => placePhoto(p, { imageURL, taken_at }));
                 } catch (error) {
                     console.error("Error uploading photo:", error);
-                    toast({ variant: "destructive", duration: 3000, title: `Couldn't add ${file.name}. Try again.` });
+                    const reason = (error instanceof Error && error.message) || String(error);
+                    toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${file.name}. Try again.`, description: `${step} failed: ${reason.slice(0, 200)}` });
                 } finally {
                     setPending((p) => p.filter((t) => t.id !== tile.id));
                     URL.revokeObjectURL(tile.preview);

@@ -3,7 +3,11 @@
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function json(res: Response): Promise<any> {
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    // Error pages from Cloudflare's edge (e.g. 413) are HTML; show the status instead.
+    const text = (await res.text()).trim();
+    throw new Error(text && !text.startsWith("<") ? text : `HTTP ${res.status}`);
+  }
   return res.json();
 }
 
