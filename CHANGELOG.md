@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.2] - 2026-12-17
+### Fixed
+- Deleting a trip now takes you straight back to your trips, with a short "Trip deleted." message, instead of waiting on a "Redirecting..." message first. The Delete button reads "Deleting…" while it works, and if it fails the message says the trip couldn't be deleted.
+
 ## [1.11.1] - 2026-12-17
 ### Fixed
 - On iPhone, the status bar no longer stays red after an error message (such as a failed photo upload) goes away.
