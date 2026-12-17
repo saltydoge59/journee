@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-17
+### Added
+- Swipe a message away to dismiss it: up on a phone, where messages appear at the top of the screen, or right on a larger screen, where they appear bottom-right. A short swipe springs back.
+
 ## [1.10.0] - 2026-12-17
 ### Added
 - A photo that fails to upload now stays in the day's photo grid, dimmed, with "Failed · Retry" over it. Tap it to try again, or tap the × to remove it. A retry picks up where it failed, so a photo that uploaded but didn't save isn't uploaded twice. Failed photos are kept until you leave or reload the page.
