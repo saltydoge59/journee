@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.4] - 2026-12-17
+### Fixed
+- The Trips page no longer flashes "No trips recorded yet." while your trips are loading. It shows a loading animation instead: a paper plane flying a dotted route. With reduced motion turned on, the route stays still.
+- If your trips can't be loaded, the page now says so and offers "Try again", instead of claiming you have no trips.
+
 ## [1.11.3] - 2026-12-17
 ### Changed
 - The New Trip dialog now has rounded corners on every screen size. On phones it previously had square corners.
