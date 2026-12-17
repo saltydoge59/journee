@@ -51,7 +51,7 @@ export default function AddTripDialog({ open, onOpenChange, existingNames, onSub
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[90vw] max-w-md rounded-sm">
+      <DialogContent className="w-[90vw] max-w-md rounded-xl sm:rounded-xl">
         <DialogHeader>
           <DialogTitle className="font-serif-display italic">New Trip</DialogTitle>
           <DialogDescription>Name it, pick the dates, and optionally a cover.</DialogDescription>
