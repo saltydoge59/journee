@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-17
+### Added
+- A photo that fails to upload now stays in the day's photo grid, dimmed, with "Failed · Retry" over it. Tap it to try again, or tap the × to remove it. A retry picks up where it failed, so a photo that uploaded but didn't save isn't uploaded twice. Failed photos are kept until you leave or reload the page.
+
 ## [1.9.1] - 2026-12-17
 ### Fixed
 - When a photo can't be added, the message now says which step failed (preparing, uploading with the file size, or saving) and why, instead of only "Try again". Files picked with "Add photos" that aren't recognised as images now show a message instead of being skipped silently.
