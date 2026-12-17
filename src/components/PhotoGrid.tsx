@@ -1,15 +1,17 @@
 import { useRef } from "react";
-import { IconPlus } from "@tabler/icons-react";
+import { IconPlus, IconRefresh, IconX } from "@tabler/icons-react";
 import ClipLoader from "react-spinners/ClipLoader";
 
-export type PendingPhoto = { id: string; preview: string };
+export type PendingPhoto = { id: string; preview: string; failed?: string };
 
 // Apple Photos-style library grid: square crops, hairline gaps, every photo shown.
-export default function PhotoGrid({ photos, pending, onOpen, onAdd }: {
+export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onDismiss }: {
   photos: string[];
   pending: PendingPhoto[];
   onOpen: (index: number) => void;
   onAdd: (files: File[]) => void;
+  onRetry: (id: string) => void;
+  onDismiss: (id: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const count = photos.length + pending.length;
@@ -43,14 +45,38 @@ export default function PhotoGrid({ photos, pending, onOpen, onAdd }: {
               <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
             </button>
           ))}
-          {pending.map((p) => (
-            <div key={p.id} className="relative aspect-square bg-secondary">
-              <img src={p.preview} alt="" className="h-full w-full object-cover opacity-40" />
-              <span className="absolute inset-0 flex items-center justify-center">
-                <ClipLoader color="hsl(var(--foreground))" size={18} aria-label="Uploading" />
-              </span>
-            </div>
-          ))}
+          {pending.map((p) =>
+            p.failed ? (
+              <div key={p.id} className="relative aspect-square bg-secondary">
+                <img src={p.preview} alt="" className="h-full w-full object-cover opacity-50 grayscale" />
+                <button
+                  type="button"
+                  title={p.failed}
+                  aria-label={`Upload failed: ${p.failed}. Retry`}
+                  onClick={() => onRetry(p.id)}
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-white transition-colors hover:bg-black/55"
+                >
+                  <IconRefresh className="h-6 w-6" />
+                  <span className="font-mono-label text-[10px] uppercase tracking-wide">Failed · Retry</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Remove failed photo"
+                  onClick={() => onDismiss(p.id)}
+                  className="absolute right-1 top-1 rounded-sm bg-black/50 p-0.5 text-white/80 hover:bg-black/70 hover:text-white"
+                >
+                  <IconX className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div key={p.id} className="relative aspect-square bg-secondary">
+                <img src={p.preview} alt="" className="h-full w-full object-cover opacity-40" />
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <ClipLoader color="hsl(var(--foreground))" size={18} aria-label="Uploading" />
+                </span>
+              </div>
+            )
+          )}
           <button
             type="button"
             aria-label="Add photos"

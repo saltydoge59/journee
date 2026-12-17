@@ -13,6 +13,8 @@ import PhotoGrid, { type PendingPhoto } from "@/components/PhotoGrid";
 
 type Draft = { title: string; loc: string; entry: string };
 type Photo = { imageURL: string; taken_at: string | null };
+// An upload in progress or failed. small/taken_at/imageURL record how far it got.
+type Upload = PendingPhoto & { file: File; small?: File; taken_at?: string | null; imageURL?: string };
 
 // Same order the server returns: oldest shot first, undated last in the order added.
 // Places a new upload among the photos already shown.
@@ -34,7 +36,7 @@ export default function Day() {
     const [initialEntry, setInitialEntry] = useState("");
     const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
     const [photos, setPhotos] = useState<Photo[]>([]);
-    const [pending, setPending] = useState<PendingPhoto[]>([]);
+    const [pending, setPending] = useState<Upload[]>([]);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);
     // Last-persisted draft; autosave skips when nothing differs, so just opening a day writes nothing.
@@ -74,27 +76,57 @@ export default function Day() {
     };
     useAutosave({ data: draft, onSave: save, interval: 800 });
 
-    // Each file gets a placeholder tile at once, then becomes a real photo (or a toast on failure).
+    // Each file gets a placeholder tile at once, then becomes a real photo. A failed one stays as a
+    // tile with a retry overlay; its progress is kept, so a retry resumes at the step that failed
+    // (a photo that uploaded but didn't save isn't uploaded twice). Tiles last until the page closes.
+    const runUpload = async (u: Upload) => {
+        setPending((p) => p.map((t) => (t.id === u.id ? { ...t, failed: undefined } : t)));
+        let step = "Preparing";
+        try {
+            if (!u.small) {
+                const [small, taken_at] = await Promise.all([resizeImage(u.file), photoTakenAt(u.file)]);
+                u = { ...u, small, taken_at };
+            }
+            if (!u.imageURL) {
+                const size = u.small!.size;
+                step = `Uploading (${size < 1e6 ? `${Math.round(size / 1e3)} KB` : `${(size / 1e6).toFixed(1)} MB`})`;
+                u = { ...u, imageURL: await uploadPhotos(day, trip_name, u.small!, "photos") };
+            }
+            step = "Saving";
+            const photo = { imageURL: u.imageURL!, taken_at: u.taken_at ?? null };
+            await insertPhotos({ trip_name, day, ...photo });
+            setPhotos((p) => placePhoto(p, photo));
+            setPending((p) => p.filter((t) => t.id !== u.id));
+            URL.revokeObjectURL(u.preview);
+        } catch (error) {
+            console.error("Error uploading photo:", error);
+            const reason = `${step} failed: ${((error instanceof Error && error.message) || String(error)).slice(0, 200)}`;
+            setPending((p) => p.map((t) => (t.id === u.id ? { ...u, failed: reason } : t)));
+            toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${u.file.name}.`, description: reason });
+        }
+    };
+
     const addPhotos = (files: File[]) => {
         if (!userId) return;
-        for (const file of files.filter((f) => f.type.startsWith("image/"))) {
-            const tile = { id: crypto.randomUUID(), preview: URL.createObjectURL(file) };
-            setPending((p) => [...p, tile]);
-            (async () => {
-                try {
-                    const [small, taken_at] = await Promise.all([resizeImage(file), photoTakenAt(file)]);
-                    const imageURL = await uploadPhotos(day, trip_name, small, "photos");
-                    await insertPhotos({ trip_name, day, imageURL, taken_at });
-                    setPhotos((p) => placePhoto(p, { imageURL, taken_at }));
-                } catch (error) {
-                    console.error("Error uploading photo:", error);
-                    toast({ variant: "destructive", duration: 3000, title: `Couldn't add ${file.name}. Try again.` });
-                } finally {
-                    setPending((p) => p.filter((t) => t.id !== tile.id));
-                    URL.revokeObjectURL(tile.preview);
-                }
-            })();
+        for (const file of files.filter((f) => !f.type.startsWith("image/"))) {
+            toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${file.name}.`, description: `Not recognised as an image (type: ${file.type || "unknown"}).` });
         }
+        for (const file of files.filter((f) => f.type.startsWith("image/"))) {
+            const u: Upload = { id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) };
+            setPending((p) => [...p, u]);
+            runUpload(u);
+        }
+    };
+
+    const retryUpload = (id: string) => {
+        const u = pending.find((t) => t.id === id);
+        if (u?.failed) runUpload(u);
+    };
+
+    const dismissUpload = (id: string) => {
+        const u = pending.find((t) => t.id === id);
+        setPending((p) => p.filter((t) => t.id !== id));
+        if (u) URL.revokeObjectURL(u.preview);
     };
 
     const deletePhoto = async (index: number) => {
@@ -143,7 +175,7 @@ export default function Day() {
                             <IconArrowLeft className="h-4 w-4"/> Back
                         </button>
                         <p aria-live="polite" className="font-mono-label text-[11px] uppercase text-muted-foreground">
-                            {saveStatus === "saving" ? "Saving…" : saveStatus === "error" ? "Not saved — retrying on next edit" : pending.length ? "Uploading…" : "Saved"}
+                            {saveStatus === "saving" ? "Saving…" : saveStatus === "error" ? "Not saved — retrying on next edit" : pending.some((p) => !p.failed) ? "Uploading…" : "Saved"}
                         </p>
                     </div>
 
@@ -176,7 +208,7 @@ export default function Day() {
                             onFiles={addPhotos}
                         />
                         <hr className="my-10 border-border/60"/>
-                        <PhotoGrid photos={urls} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos}/>
+                        <PhotoGrid photos={urls} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos} onRetry={retryUpload} onDismiss={dismissUpload}/>
                     </div>
                     )}
                 </div>
