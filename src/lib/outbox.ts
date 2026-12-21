@@ -1,7 +1,7 @@
 // Day entries are saved on the device first, then sent to the server from here. A save waits in
 // IndexedDB until the server has it, so text written offline, or while a request fails, survives
 // closing the app. One save per day: a newer edit replaces the one waiting.
-import { createStore, entries, get, promisifyRequest, set, type UseStore } from "idb-keyval";
+import { createStore, entries, get, keys, promisifyRequest, set, type UseStore } from "idb-keyval";
 
 export type LogSave = { trip_name: string; day: number; title: string; loc: string; entry: string; edited_at: string };
 // sending: on its way. waiting: not sent yet (offline, or the last try failed). Absent: on the server.
@@ -11,6 +11,7 @@ type Key = ["log", string, number];
 const keyOf = (trip_name: string, day: number): Key => ["log", trip_name, day];
 const id = (trip_name: string, day: number) => JSON.stringify([trip_name, day]);
 
+const outboxDb = (userId: string) => `journee-outbox-${userId}`;
 let store: UseStore | null = null;
 let currentUser: string | null = null;
 let getToken: () => Promise<string | null> = async () => null;
@@ -27,7 +28,7 @@ export function startSync(userId: string, tokenFn: () => Promise<string | null>)
   getToken = tokenFn;
   if (store && currentUser === userId) return;
   currentUser = userId;
-  store = createStore(`journee-${userId}`, "outbox");
+  store = createStore(outboxDb(userId), "outbox");
   states.clear();
   // Saves left from an earlier visit show as waiting until they're sent.
   entries<Key, LogSave>(store).then((rows) => {
@@ -46,6 +47,19 @@ export async function queueLog(save: LogSave) {
 // A save for this day that hasn't reached the server. It's newer than the server's copy.
 export async function pendingLog(trip_name: string, day: number): Promise<LogSave | undefined> {
   return store ? get<LogSave>(keyOf(trip_name, day), store) : undefined;
+}
+
+// Every save for this trip that hasn't reached the server.
+export async function pendingLogs(trip_name: string): Promise<LogSave[]> {
+  if (!store) return [];
+  return (await entries<Key, LogSave>(store)).filter(([k]) => k[0] === "log" && k[1] === trip_name).map(([, v]) => v);
+}
+
+// Whether this user has text on the device the server doesn't: saves waiting to send, or ones
+// it refused and that were kept aside. Works whether or not sync has started.
+export async function hasPending(userId: string): Promise<boolean> {
+  const s = userId === currentUser && store ? store : createStore(outboxDb(userId), "outbox");
+  return (await keys<IDBValidKey[]>(s)).some((k) => k[0] === "log" || k[0] === "unsent");
 }
 
 export function syncState(trip_name: string, day: number): SyncState | undefined {

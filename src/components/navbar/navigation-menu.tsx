@@ -3,9 +3,18 @@
 import { Link, useLocation } from "react-router-dom";
 import { NavigationMenu, NavigationMenuItem} from "../ui/navigation-menu";
 import { UserButton } from "@clerk/react";
+import { useSession } from "@/lib/session";
 import { ModeToggle } from "../mode-toggle/toggle";
-import { IconPlaneDeparture, IconSparkles } from "@tabler/icons-react";
+import { IconPlaneDeparture, IconSparkles, IconUserCircle } from "@tabler/icons-react";
 import { useState, useEffect } from "react";
+
+// Signing out needs Clerk's servers, and unsynced text is only safe once they're reachable, so the
+// account menu appears only then. Until then, a plain icon stands in.
+function Account() {
+    const { confirmed } = useSession();
+    if (confirmed) return <UserButton/>;
+    return <span title="Your account is available when you're online" aria-label="Account (needs a connection)"><IconUserCircle className="h-7 w-7 text-muted-foreground"/></span>;
+}
 
 export default function Navbar(){
     const [page, setPage] = useState<string>('Trips')
@@ -43,7 +52,7 @@ export default function Navbar(){
                         <ModeToggle/>
                     </div>
                     <div className="ml-2">
-                        <UserButton/>
+                        <Account/>
                     </div>
 
                 </div>
@@ -77,7 +86,7 @@ export default function Navbar(){
                 </NavigationMenuItem>
                 <NavigationMenuItem className="mx-4">
                     <div className="flex flex-col items-center font-mono-label text-[11px] uppercase text-muted-foreground">
-                        <UserButton/>
+                        <Account/>
                         Profile
                     </div>
                 </NavigationMenuItem>

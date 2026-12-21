@@ -24,6 +24,20 @@ Pick the mode by what the change touches:
 - Build: `npm run build`
 - Deploy to Cloudflare: `npm run deploy`
 
+### Offline support
+- Every build registers a service worker (`src/sw.ts`, built by `vite-plugin-pwa`),
+  including `npm run dev`. After a rebuild the browser keeps serving the previous
+  version until you click **Reload** on the "A new version of Journee is ready."
+  toast (or tick "Update on reload" under DevTools → Application → Service workers).
+- Data for offline reading lives in IndexedDB (`src/lib/cache.ts`); day-entry saves
+  wait in an outbox until the server has them (`src/lib/outbox.ts`). Who is signed
+  in offline comes from `src/lib/session.tsx`, not Clerk directly; use its
+  `useSession()` rather than `useAuth().userId` in pages.
+- Photos are kept for offline only if the R2 bucket allows CORS GETs from the app's
+  origin. Without that rule they still display online, but aren't kept.
+- Migrations must be applied (`npx wrangler d1 migrations apply journee --remote`)
+  before deploying a worker that uses them.
+
 ### Testing photo/background uploads
 Upload responses return `imageURL` built from `MEDIA_PUBLIC_BASE` (a Worker
 var, not a secret — see `wrangler.jsonc` / `.dev.vars`), consumed in

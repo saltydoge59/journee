@@ -2,12 +2,14 @@ import BlurFade from "@/components/ui/blur-fade"
 import { IconArrowLeft, IconMapPin } from "@tabler/icons-react"
 import { useSearchParams, useNavigate } from "react-router-dom"
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
-import { useAuth } from "@clerk/react";
+import { useSession } from "@/lib/session";
+import { cachedLogs, cachedPhotos, cacheDayPhotos, cacheLog } from "@/lib/cache";
 import { useAutosave } from "react-autosave";
 import { getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos } from "@/api"
 import { pendingLog, queueLog, subscribe, syncState } from "@/lib/outbox";
 import { resizeImage, photoTakenAt } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useOnline } from "@/hooks/use-online";
 import Tiptap from "@/components/Tiptap";
 import PhotoViewer from "@/components/PhotoViewer";
 import PhotoGrid, { type PendingPhoto } from "@/components/PhotoGrid";
@@ -25,7 +27,8 @@ const placePhoto = (list: Photo[], photo: Photo) => {
 };
 
 export default function Day() {
-    const { userId } = useAuth();
+    const { userId } = useSession();
+    const online = useOnline();
     const [searchParams] = useSearchParams();
     const trip_name = searchParams.get('trip')||"";
     const datestring = searchParams.get('day') || "";
@@ -39,6 +42,7 @@ export default function Day() {
     const [saveError, setSaveError] = useState(false);
     const sync = useSyncExternalStore(subscribe, () => syncState(trip_name, day));
     const [photos, setPhotos] = useState<Photo[]>([]);
+    const [photosLoaded, setPhotosLoaded] = useState(false);
     const [pending, setPending] = useState<Upload[]>([]);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);
@@ -48,18 +52,26 @@ export default function Day() {
     useEffect(() => {
         if (!userId) return;
         (async () => {
-            // A save still on this device is newer than the server's copy, so it wins, and it
-            // still opens if the server can't be reached.
-            const [local, log] = await Promise.all([
-                pendingLog(trip_name, day).catch(() => undefined),
-                getLog({ day, trip_name }).catch((error) => {
-                    console.error("Error loading day:", error);
-                    return undefined;
-                }),
-            ]);
-            if (!local && log === undefined) {
-                toast({ variant: "destructive", title: "Couldn't load this day." });
-                return;
+            // A save still on this device is newer than anything else, so it wins. Otherwise the
+            // server's copy, waited for so that newer text from another device isn't edited over
+            // by mistake; this device's copy only if the server can't be reached.
+            const local = await pendingLog(trip_name, day).catch(() => undefined);
+            let log: { title?: string | null; location?: string | null; entry?: string | null } | null | undefined;
+            if (!local) {
+                try {
+                    log = await Promise.race([
+                        getLog({ day, trip_name }),
+                        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), 5000)),
+                    ]);
+                    if (log) cacheLog(userId, trip_name, { day, title: log.title ?? null, location: log.location ?? null, entry: log.entry ?? null });
+                } catch (error) {
+                    console.error("Error loading day; using this device's copy:", error);
+                    log = (await cachedLogs(userId, trip_name))?.find((l) => l.day === day);
+                    if (!log) {
+                        toast({ variant: "destructive", title: "Couldn't load this day." });
+                        return;
+                    }
+                }
             }
             const loaded = local
                 ? { title: local.title, loc: local.loc, entry: local.entry }
@@ -68,16 +80,31 @@ export default function Day() {
             setInitialEntry(loaded.entry);
             setDraft(loaded);
         })();
-        (getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>).then(setPhotos, (error) => {
-            console.error("Error loading photos:", error);
-            toast({ variant: "destructive", title: "Couldn't load this day's photos." });
-        });
+        (getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>).then(
+            (rows) => {
+                setPhotos(rows);
+                setPhotosLoaded(true);
+            },
+            async (error) => {
+                console.error("Error loading photos; using this device's copy:", error);
+                const kept = await cachedPhotos(userId, trip_name);
+                if (!kept) return toast({ variant: "destructive", title: "Couldn't load this day's photos." });
+                setPhotos(kept.filter((p) => p.day === day).map(({ imageURL, taken_at }) => ({ imageURL, taken_at })));
+            }
+        );
     }, [userId, day, trip_name, toast]);
+
+    // Keep this device's copy of the day's photos in step with what's shown: loaded, added or deleted.
+    useEffect(() => {
+        if (photosLoaded && userId) cacheDayPhotos(userId, trip_name, day, photos);
+    }, [photos, photosLoaded, userId, trip_name, day]);
 
     const save = async (d: Draft | null) => {
         if (!d || !userId || JSON.stringify(d) === saved.current) return;
         try {
-            await queueLog({ trip_name, day, title: d.title, loc: d.loc, entry: d.entry, edited_at: new Date().toISOString() });
+            const edited_at = new Date().toISOString();
+            await queueLog({ trip_name, day, title: d.title, loc: d.loc, entry: d.entry, edited_at });
+            cacheLog(userId, trip_name, { day, title: d.title, location: d.loc, entry: d.entry, edited_at });
             saved.current = JSON.stringify(d);
             setSaveError(false);
         } catch (error) {
@@ -239,7 +266,7 @@ export default function Day() {
                 index={viewerIndex}
                 onClose={() => setViewerIndex(null)}
                 onNavigate={setViewerIndex}
-                onDelete={deletePhoto}
+                onDelete={online ? deletePhoto : undefined}
             />
         </div>
     )

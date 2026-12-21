@@ -5,9 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2026-12-21
+### Added
+- Journee now opens without a connection, on the Android app and in a browser, once you've used it online at least once on that device. Your trips, every day's entries and their photos are saved on the device in the background whenever the app is open online, and read from there when you're offline.
+- Write and edit day entries offline. They're sent when you're back online, and the trip's day list shows them straight away.
+- A line under the menu says when you're offline. Things that need a connection are hidden or say so while offline: adding, editing or deleting a trip, deleting a photo, Ask, and the account menu (so you can't sign out offline and lose writing that hasn't been sent).
+- After an update, a message offers to reload into the new version. Until then the app keeps running the version you have open.
+- On iPhone or iPad in a Safari tab, a one-time note suggests adding Journee to the Home Screen, since Safari may clear a website's saved data after a week without a visit.
+
+### Changed
+- Signing out removes your saved trips and photos from the device, but keeps any writing that hasn't reached the server yet. It's sent the next time you sign in.
+
 ## [1.12.0] - 2026-12-21
 ### Added
-- Day entries are now saved on your device first, then sent to the server. If you lose your connection while writing, your title, location and text are kept, even if you close the app, and are sent automatically once you're back online. Until then the status in the corner reads "Saved on this device", then "Saved". Going back to that day shows your latest text, even before it has synced. (Opening the app from scratch while offline isn't supported yet.)
+- Day entries are now saved on your device first, then sent to the server. If you lose your connection while writing, your title, location and text are kept, even if you close the app, and are sent automatically once you're back online. Until then the status in the corner reads "Saved on this device", then "Saved". Going back to that day shows your latest text, even before it has synced.
 
 ### Changed
 - When the same day has been saved from two devices, the most recent edit is kept. An older save that was waiting to be sent no longer overwrites newer text.
