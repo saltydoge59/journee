@@ -80,22 +80,23 @@ export function saveTripsForOffline(userId: string, trips: Trip[]) {
 }
 
 // Asking for a photo through the service worker keeps a copy. Asked for as CORS: if the photo
-// server refuses that, nothing could be kept, so stop rather than download every photo for nothing.
+// server refuses that, nothing can be kept, so after 3 refusals in a row stop rather than
+// download every photo for nothing. The next app start tries again.
 async function savePhotos(urls: string[]) {
   const kept = await caches.open("photos").catch(() => null);
   if (!kept || !navigator.serviceWorker?.controller) return;
   const todo: string[] = [];
   for (const u of urls) if (!(await kept.match(u))) todo.push(u);
-  let refused = false;
+  let failedInARow = 0;
   const next = async (): Promise<void> => {
     const u = todo.shift();
-    if (!u || refused) return;
+    if (!u || failedInARow >= 3) return;
     try {
       const res = await fetch(u, { mode: "cors", credentials: "omit" });
+      failedInARow = 0;
       if (!res.ok) console.warn(`Couldn't save photo for offline (HTTP ${res.status}): ${u}`);
     } catch {
-      refused = true;
-      console.warn("Photos can't be saved for offline: the photo server refused a CORS request, or the connection dropped.");
+      if (++failedInARow === 3) console.warn("Photos can't be saved for offline: the photo server refused CORS requests, or the connection dropped.");
     }
     return next();
   };

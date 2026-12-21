@@ -25,10 +25,15 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { deny
 // Requested as CORS so the copy kept is readable and counts its real size against storage.
 // Browsers count a no-CORS copy as several MB however small it is, which a photo library would
 // run out of. A server that refuses CORS still answers the page, but nothing is kept.
-async function cached(cacheName: string, request: Request, refresh: boolean): Promise<Response> {
+// separate: for photos the CORS request adds ?cors. A CDN in front (Cloudflare's, for R2's custom
+// domain) may hold a copy fetched without CORS headers for <img> and answer with it, which the
+// browser would refuse. The photo server ignores the query; the copy here is kept under the plain URL.
+async function cached(cacheName: string, request: Request, { refresh, separate }: { refresh: boolean; separate: boolean }): Promise<Response> {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(request.url);
-  const fromNetwork = fetch(request.url, { mode: "cors", credentials: "omit" }).then((res) => {
+  const url = new URL(request.url);
+  if (separate) url.searchParams.set("cors", "");
+  const fromNetwork = fetch(url, { mode: "cors", credentials: "omit" }).then((res) => {
     if (res.ok) cache.put(request.url, res.clone());
     return res;
   });
@@ -47,7 +52,7 @@ async function cached(cacheName: string, request: Request, refresh: boolean): Pr
 // names only a major version, so the copy kept is refreshed each time it's used online.
 registerRoute(
   ({ url }) => url.origin !== self.location.origin && url.pathname.startsWith("/npm/@clerk/"),
-  ({ request }) => cached("clerk-scripts", request, true)
+  ({ request }) => cached("clerk-scripts", request, { refresh: true, separate: false })
 );
 
 // Photos and trip covers. Each upload gets a new URL, so a kept copy never needs refreshing.
@@ -55,5 +60,5 @@ registerRoute(
 const MEDIA_ORIGINS = ["https://journee-media.curteisyang.uk"];
 registerRoute(
   ({ url }) => MEDIA_ORIGINS.includes(url.origin) || (url.origin === self.location.origin && url.pathname.startsWith("/media/")),
-  ({ request }) => cached("photos", request, false)
+  ({ request }) => cached("photos", request, { refresh: false, separate: true })
 );
