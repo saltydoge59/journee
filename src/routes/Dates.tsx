@@ -1,7 +1,9 @@
 import BlurFade from "@/components/ui/blur-fade";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/react"
+import { useSession } from "@/lib/session";
+import { cachedLogs, cacheLogs, withPending } from "@/lib/cache";
+import { useOnline } from "@/hooks/use-online";
 import { deleteTrip, getAllLogs, updateTrip, updateTripDates, uploadBackground } from "@/api";
 import { resizeImage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -25,26 +27,24 @@ export default function Dates() {
   const start = searchParams.get("start") || "";
   const end = searchParams.get("end") || "";
 
-  const { userId } = useAuth();
+  const { userId } = useSession();
+  const online = useOnline();
   const [logs, setLogs] = useState<{entry:any,title:any, day:any, location:any}[]>([])
+  // The copy on this device shows at once, with edits not yet sent laid over it; the server's
+  // replaces it when it arrives.
   useEffect(()=>{
-    const fetchLog = async () => {
-        try{
-            if(userId){
-                const res = await getAllLogs({trip_name})||[];
-                setLogs(res);
-                console.log(res);
-            }
-            else{
-                console.error("User ID is missing.")
-            }
-        }
-        catch (error){
-            console.error("Error fetching log from page.")
-        }
-    };
-    fetchLog();
-},[userId, trip_name, start, end])
+    if (!userId) return;
+    let fresh = false;
+    cachedLogs(userId, trip_name).then((cached) => {
+      if (cached && !fresh) withPending(trip_name, cached).then((l) => !fresh && setLogs(l));
+    });
+    getAllLogs({trip_name}).then(async (res) => {
+      const merged = await withPending(trip_name, res || []);
+      fresh = true;
+      setLogs(merged);
+      cacheLogs(userId, trip_name, merged);
+    }, (error) => console.error("Error fetching logs:", error));
+  },[userId, trip_name, start, end, online])
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -146,6 +146,7 @@ export default function Dates() {
         </div>
       </BlurFade>
 
+          {online && <>
           <Dialog open={editOpen} onOpenChange={setEditOpen}>
             <DialogTrigger asChild>
               <Button className="fixed right-16 bottom-20 sm:bottom-4 w-9 h-9 rounded-full border border-border bg-card shadow-md hover:bg-secondary">
@@ -195,6 +196,7 @@ export default function Dates() {
             </div>
             </DialogContent>
           </Dialog>
+          </>}
         </div>
   );
 }

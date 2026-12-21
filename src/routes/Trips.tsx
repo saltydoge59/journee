@@ -2,6 +2,9 @@ import { useUser } from "@clerk/react";
 import { useEffect, useState } from "react";
 import { createTrip, getTrips, insertUser, uploadBackground } from "@/api";
 import { resizeImage } from "@/lib/utils";
+import { useSession } from "@/lib/session";
+import { cachedTrips, cacheTrips, saveTripsForOffline } from "@/lib/cache";
+import { useOnline } from "@/hooks/use-online";
 import BlurFade from "@/components/ui/blur-fade";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
@@ -17,30 +20,39 @@ export default function Trips() {
     const { toast } = useToast();
     const { user } = useUser(); // Destructure user object from useUser to access user details
     const username = user?.username;
+    const { userId } = useSession();
+    const online = useOnline();
     const [trips, setTrips] = useState<Trip[]>([]);
     const [dialogOpen, setDialogOpen] = useState(false);
     // Until the first fetch settles, "no trips" is unknown, not empty.
     const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
     const [attempt, setAttempt] = useState(0);
 
+    // The copy on this device shows at once; the server's replaces it when it arrives.
     useEffect(() => {
-        const initializeUserAndFetchTrips = async () => {
+        if (!userId) return;
+        let shown = false;
+        cachedTrips(userId).then((t) => {
+            if (t && !shown) {
+                setTrips((cur) => (cur.length ? cur : (t as Trip[])));
+                setStatus("ready");
+            }
+        });
+        (async () => {
           try {
-              if (username) {
-                await insertUser({ username }); // Insert user
-                console.log("User inserted successfully");
-              }
-              const trips = await getTrips(); // Fetch trips
-              setTrips(trips ?? []);
+              if (username) insertUser({ username }).catch((error) => console.error("Error inserting user:", error));
+              const fresh: Trip[] = (await getTrips()) ?? [];
+              shown = true;
+              setTrips(fresh);
               setStatus("ready");
+              cacheTrips(userId, fresh);
+              saveTripsForOffline(userId, fresh);
           } catch (error) {
-            console.error("Error during initialization:", error);
+            console.error("Error fetching trips:", error);
             setStatus((s) => (s === "ready" ? s : "error"));
           }
-        };
-
-        initializeUserAndFetchTrips();
-      }, [username, attempt]); // Dependencies
+        })();
+      }, [userId, username, attempt, online]);
 
     // Optimistic: card appears immediately while the cover upload + insert run in the background.
     async function addTrip({ trip_name, date_range, file }: NewTrip) {
@@ -53,7 +65,9 @@ export default function Trips() {
         const image_url = file ? await uploadBackground(await resizeImage(file), "backgrounds") : undefined;
         const result = await createTrip({ trip_name, daterange: date_range, image_url });
         if (result?.message) throw new Error(result.message);
-        setTrips(await getTrips());
+        const fresh: Trip[] = await getTrips();
+        setTrips(fresh);
+        if (userId) cacheTrips(userId, fresh);
         return true;
       } catch (error) {
         console.error("Failed to create trip:", error);
@@ -79,7 +93,7 @@ export default function Trips() {
         )}
         {status === "error" && trips.length === 0 && (
           <EmptyState
-            title="Couldn't load your trips."
+            title={online ? "Couldn't load your trips." : "You're offline, and no trips are saved on this device yet."}
             actionText="Try again"
             onAction={() => {
               setStatus("loading");
@@ -89,7 +103,7 @@ export default function Trips() {
         )}
         <EmptyState
           title="No trips recorded yet."
-          actionText="Add Trip"
+          actionText={online ? "Add Trip" : undefined}
           onAction={() => setDialogOpen(true)}
           className={status !== "ready" || trips.length !== 0 ? "hidden" : ""}
         />
@@ -110,7 +124,7 @@ export default function Trips() {
               <div className="h-[70px] w-full shrink-0 sm:hidden" />
             </div>
         </BlurFade>
-        <FloatingActionButton onClick={() => setDialogOpen(true)} visible={trips.length !== 0}>
+        <FloatingActionButton onClick={() => setDialogOpen(true)} visible={trips.length !== 0 && online}>
           +
         </FloatingActionButton>
         <AddTripDialog

@@ -123,24 +123,6 @@ export const getPhotos = async ({
   return json(res);
 };
 
-export const insertPhotos = async ({
-  trip_name,
-  day,
-  imageURL,
-  taken_at,
-}: {
-  trip_name: string;
-  day: number;
-  imageURL: string;
-  taken_at: string | null;
-}) => {
-  const res = await fetch("/api/photos", {
-    method: "POST",
-    body: JSON.stringify({ trip_name, day, imageURL, taken_at }),
-  });
-  return json(res);
-};
-
 export const deletePhotos = async ({
   trip_name,
   day,
@@ -162,22 +144,6 @@ export const uploadBackground = async (file: File, bucketName: string) => {
   const form = new FormData();
   form.append("file", file);
   form.append("bucketName", bucketName);
-  const res = await fetch("/api/upload", { method: "POST", body: form });
-  const { imageURL } = await json(res);
-  return imageURL as string;
-};
-
-export const uploadPhotos = async (
-  day: number,
-  trip_name: string,
-  file: File,
-  bucketName: string
-) => {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("bucketName", bucketName);
-  form.append("trip_name", trip_name);
-  form.append("day", String(day));
   const res = await fetch("/api/upload", { method: "POST", body: form });
   const { imageURL } = await json(res);
   return imageURL as string;
