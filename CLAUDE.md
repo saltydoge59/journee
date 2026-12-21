@@ -34,7 +34,9 @@ Pick the mode by what the change touches:
   in offline comes from `src/lib/session.tsx`, not Clerk directly; use its
   `useSession()` rather than `useAuth().userId` in pages.
 - Photos are kept for offline only if the R2 bucket allows CORS GETs from the app's
-  origin. Without that rule they still display online, but aren't kept.
+  origin. Without that rule they still display online, but aren't kept. The rule is set
+  on `journee-media` (id `journee-offline-photos`: GET/HEAD from
+  `https://journee.curteisyang.uk`, added 2026-12-21). A new app origin needs adding to it.
 - Migrations must be applied (`npx wrangler d1 migrations apply journee --remote`)
   before deploying a worker that uses them.
 
