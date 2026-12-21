@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.14.0] - 2026-12-21
+### Added
+- Add photos to a day while offline. They're kept on the device, shown on the day with a "Waiting to upload" label, and uploaded once you're back online, including after closing the app. You can remove one before it's sent.
+
+### Changed
+- Photos you add online go through the same queue, so one that fails to upload over a weak connection is retried on its own instead of waiting for you to tap Retry. Sending the same photo twice after a dropped connection doesn't store or add it twice.
+- A photo you upload is kept for offline straight away, without downloading it again.
+- Signing out keeps photos that haven't been uploaded yet, as it already did for writing.
+
 ## [1.13.0] - 2026-12-21
 ### Added
 - Journee now opens without a connection, on the Android app and in a browser, once you've used it online at least once on that device. Your trips, every day's entries and their photos are saved on the device in the background whenever the app is open online, and read from there when you're offline.

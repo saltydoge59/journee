@@ -4,7 +4,7 @@
 // the service worker (src/sw.ts); this only asks for them.
 import { createStore, del, get, keys, set, type UseStore } from "idb-keyval";
 import { getAllLogs, getPhotos } from "@/api";
-import { hasPending, pendingLogs } from "@/lib/outbox";
+import { hasPending, onPhotoSynced, pendingLogs } from "@/lib/outbox";
 
 export type Trip = { trip_name: string; image_url: string | null; start_date: string; end_date: string };
 export type Log = { day: number; title: string | null; entry: string | null; location: string | null; edited_at?: string | null };
@@ -33,6 +33,14 @@ export async function cacheLog(userId: string, trip: string, log: Log) {
   const i = logs.findIndex((l) => l.day === log.day);
   await cacheLogs(userId, trip, i === -1 ? [...logs, log].sort((a, b) => a.day - b.day) : logs.map((l, j) => (j === i ? { ...l, ...log } : l)));
 }
+
+// A photo added offline reaches the trip's list here once it's on the server, whether or not its
+// day is open.
+onPhotoSynced(async (p, userId) => {
+  const all = (await cachedPhotos(userId, p.trip_name)) ?? [];
+  if (all.some((x) => x.imageURL === p.imageURL)) return;
+  await cachePhotos(userId, p.trip_name, [...all, { day: p.day, imageURL: p.imageURL, taken_at: p.taken_at }]);
+});
 
 // Replaces one day's photos in the trip's list.
 export async function cacheDayPhotos(userId: string, trip: string, day: number, photos: Omit<Photo, "day">[]) {

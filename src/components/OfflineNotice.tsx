@@ -6,7 +6,7 @@ export function OfflineBanner() {
   if (useOnline()) return null;
   return (
     <p role="status" className="font-mono-label border-b border-border bg-secondary px-5 py-1.5 text-center text-[11px] uppercase text-muted-foreground">
-      Offline · your writing is saved on this device and sent when you're back online
+      Offline · your writing and photos are saved on this device and sent when you're back online
     </p>
   );
 }

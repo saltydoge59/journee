@@ -30,7 +30,7 @@ Pick the mode by what the change touches:
   version until you click **Reload** on the "A new version of Journee is ready."
   toast (or tick "Update on reload" under DevTools → Application → Service workers).
 - Data for offline reading lives in IndexedDB (`src/lib/cache.ts`); day-entry saves
-  wait in an outbox until the server has them (`src/lib/outbox.ts`). Who is signed
+  and added photos wait in an outbox until the server has them (`src/lib/outbox.ts`). Who is signed
   in offline comes from `src/lib/session.tsx`, not Clerk directly; use its
   `useSession()` rather than `useAuth().userId` in pages.
 - Photos are kept for offline only if the R2 bucket allows CORS GETs from the app's

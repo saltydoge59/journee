@@ -5,8 +5,11 @@ import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useSession } from "@/lib/session";
 import { cachedLogs, cachedPhotos, cacheDayPhotos, cacheLog } from "@/lib/cache";
 import { useAutosave } from "react-autosave";
-import { getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos } from "@/api"
-import { pendingLog, queueLog, subscribe, syncState } from "@/lib/outbox";
+import { getLog, getPhotos, deletePhotos } from "@/api"
+import {
+    newPhotoId, onPhotoSynced, outboxVersion, pendingLog, pendingPhotos, photoSending, queueLog, queuePhoto, removePhoto, retryPhoto,
+    subscribe, syncState, type PhotoSave,
+} from "@/lib/outbox";
 import { resizeImage, photoTakenAt } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useOnline } from "@/hooks/use-online";
@@ -16,8 +19,8 @@ import PhotoGrid, { type PendingPhoto } from "@/components/PhotoGrid";
 
 type Draft = { title: string; loc: string; entry: string };
 type Photo = { imageURL: string; taken_at: string | null };
-// An upload in progress or failed. small/taken_at/imageURL record how far it got.
-type Upload = PendingPhoto & { file: File; small?: File; taken_at?: string | null; imageURL?: string };
+// A photo being resized and read for its date, before it joins the outbox. failed: that went wrong.
+type Preparing = { id: string; preview: string; file: File; failed?: string };
 
 // Same order the server returns: oldest shot first, undated last in the order added.
 // Places a new upload among the photos already shown.
@@ -43,7 +46,10 @@ export default function Day() {
     const sync = useSyncExternalStore(subscribe, () => syncState(trip_name, day));
     const [photos, setPhotos] = useState<Photo[]>([]);
     const [photosLoaded, setPhotosLoaded] = useState(false);
-    const [pending, setPending] = useState<Upload[]>([]);
+    const [preparing, setPreparing] = useState<Preparing[]>([]);
+    // This day's photos waiting in the outbox (src/lib/outbox.ts): kept on this device until uploaded.
+    const [queued, setQueued] = useState<PhotoSave[]>([]);
+    const outboxChanged = useSyncExternalStore(subscribe, outboxVersion);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
     const [dragging, setDragging] = useState(false);
     // Last-persisted draft; autosave skips when nothing differs, so just opening a day writes nothing.
@@ -124,32 +130,51 @@ export default function Day() {
         return () => document.removeEventListener("visibilitychange", onHide);
     }, []);
 
-    // Each file gets a placeholder tile at once, then becomes a real photo. A failed one stays as a
-    // tile with a retry overlay; its progress is kept, so a retry resumes at the step that failed
-    // (a photo that uploaded but didn't save isn't uploaded twice). Tiles last until the page closes.
-    const runUpload = async (u: Upload) => {
-        setPending((p) => p.map((t) => (t.id === u.id ? { ...t, failed: undefined } : t)));
-        let step = "Preparing";
+    useEffect(() => {
+        if (userId) pendingPhotos(trip_name, day).then(setQueued, () => undefined);
+    }, [outboxChanged, userId, trip_name, day]);
+
+    // Previews of queued photos, made from the file kept on the device.
+    const previews = useRef(new Map<string, string>());
+    const previewOf = (p: PhotoSave) => {
+        let url = previews.current.get(p.id);
+        if (!url) previews.current.set(p.id, (url = URL.createObjectURL(p.file)));
+        return url;
+    };
+    useEffect(() => {
+        const ids = new Set(queued.map((p) => p.id));
+        for (const [id, url] of previews.current) if (!ids.has(id)) { URL.revokeObjectURL(url); previews.current.delete(id); }
+    }, [queued]);
+    useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+    // Say once when the server refuses a queued photo; its tile keeps the reason and a retry.
+    const toldFailed = useRef(new Set<string>());
+    useEffect(() => {
+        for (const p of queued) if (p.failed && !toldFailed.current.has(p.id)) {
+            toldFailed.current.add(p.id);
+            toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${p.name}.`, description: p.failed });
+        }
+    }, [queued, toast]);
+
+    // Once uploaded and saved, a queued photo joins the day's photos.
+    useEffect(() => onPhotoSynced((p) => {
+        if (p.trip_name !== trip_name || p.day !== day) return;
+        setPhotos((list) => (list.some((x) => x.imageURL === p.imageURL) ? list : placePhoto(list, { imageURL: p.imageURL, taken_at: p.taken_at })));
+    }), [trip_name, day]);
+
+    // Each file gets a tile at once. It's resized and its date read here, which works offline, then
+    // it waits in the outbox until it's uploaded: right away when online, or once back online.
+    const prepare = async (u: Preparing) => {
+        setPreparing((p) => p.map((t) => (t.id === u.id ? { ...t, failed: undefined } : t)));
         try {
-            if (!u.small) {
-                const [small, taken_at] = await Promise.all([resizeImage(u.file), photoTakenAt(u.file)]);
-                u = { ...u, small, taken_at };
-            }
-            if (!u.imageURL) {
-                const size = u.small!.size;
-                step = `Uploading (${size < 1e6 ? `${Math.round(size / 1e3)} KB` : `${(size / 1e6).toFixed(1)} MB`})`;
-                u = { ...u, imageURL: await uploadPhotos(day, trip_name, u.small!, "photos") };
-            }
-            step = "Saving";
-            const photo = { imageURL: u.imageURL!, taken_at: u.taken_at ?? null };
-            await insertPhotos({ trip_name, day, ...photo });
-            setPhotos((p) => placePhoto(p, photo));
-            setPending((p) => p.filter((t) => t.id !== u.id));
+            const [small, taken_at] = await Promise.all([resizeImage(u.file), photoTakenAt(u.file)]);
+            await queuePhoto({ id: u.id, trip_name, day, name: small.name, file: small, taken_at });
+            setPreparing((p) => p.filter((t) => t.id !== u.id));
             URL.revokeObjectURL(u.preview);
         } catch (error) {
-            console.error("Error uploading photo:", error);
-            const reason = `${step} failed: ${((error instanceof Error && error.message) || String(error)).slice(0, 200)}`;
-            setPending((p) => p.map((t) => (t.id === u.id ? { ...u, failed: reason } : t)));
+            console.error("Error keeping photo on this device:", error);
+            const reason = `Couldn't keep it on this device: ${((error instanceof Error && error.message) || String(error)).slice(0, 200)}`;
+            setPreparing((p) => p.map((t) => (t.id === u.id ? { ...t, failed: reason } : t)));
             toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${u.file.name}.`, description: reason });
         }
     };
@@ -160,22 +185,34 @@ export default function Day() {
             toast({ variant: "destructive", duration: 8000, title: `Couldn't add ${file.name}.`, description: `Not recognised as an image (type: ${file.type || "unknown"}).` });
         }
         for (const file of files.filter((f) => f.type.startsWith("image/"))) {
-            const u: Upload = { id: crypto.randomUUID(), file, preview: URL.createObjectURL(file) };
-            setPending((p) => [...p, u]);
-            runUpload(u);
+            const u: Preparing = { id: newPhotoId(), file, preview: URL.createObjectURL(file) };
+            setPreparing((p) => [...p, u]);
+            prepare(u);
         }
     };
 
     const retryUpload = (id: string) => {
-        const u = pending.find((t) => t.id === id);
-        if (u?.failed) runUpload(u);
+        const u = preparing.find((t) => t.id === id);
+        if (u) {
+            if (u.failed) prepare(u);
+        } else retryPhoto(id);
     };
 
     const dismissUpload = (id: string) => {
-        const u = pending.find((t) => t.id === id);
-        setPending((p) => p.filter((t) => t.id !== id));
-        if (u) URL.revokeObjectURL(u.preview);
+        const u = preparing.find((t) => t.id === id);
+        if (u) {
+            setPreparing((p) => p.filter((t) => t.id !== id));
+            URL.revokeObjectURL(u.preview);
+        } else removePhoto(id);
     };
+
+    const preparingIds = new Set(preparing.map((p) => p.id));
+    const pending: PendingPhoto[] = [
+        ...preparing.map(({ id, preview, failed }) => ({ id, preview, failed })),
+        ...queued
+            .filter((p) => !preparingIds.has(p.id))
+            .map((p) => ({ id: p.id, preview: previewOf(p), failed: p.failed, waiting: !p.failed && !photoSending(p.id) })),
+    ];
 
     const deletePhoto = async (index: number) => {
         const { imageURL } = photos[index];
@@ -223,7 +260,7 @@ export default function Day() {
                             <IconArrowLeft className="h-4 w-4"/> Back
                         </button>
                         <p aria-live="polite" className="font-mono-label text-[11px] uppercase text-muted-foreground">
-                            {saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : sync === "waiting" ? "Saved on this device" : pending.some((p) => !p.failed) ? "Uploading…" : "Saved"}
+                            {saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : pending.some((p) => !p.failed && !p.waiting) ? "Uploading…" : sync === "waiting" || pending.some((p) => p.waiting) ? "Saved on this device" : "Saved"}
                         </p>
                     </div>
 

@@ -41,8 +41,11 @@ photos.post("/", async (c) => {
     taken_at?: string | null;
   }>();
 
+  // A device that sends a photo again (its first answer was lost) mustn't add it twice.
   await c.env.DB.prepare(
-    "INSERT INTO photos (user_id, day, trip_name, imageURL, taken_at) VALUES (?, ?, ?, ?, ?)"
+    `INSERT INTO photos (user_id, day, trip_name, imageURL, taken_at)
+     SELECT ?1, ?2, ?3, ?4, ?5
+     WHERE NOT EXISTS (SELECT 1 FROM photos WHERE user_id = ?1 AND day = ?2 AND trip_name = ?3 AND imageURL = ?4)`
   )
     .bind(userId, day, trip_name, imageURL, taken_at ?? null)
     .run();
