@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom";
-import { Show, RedirectToSignIn } from "@clerk/react";
+import { useEffect } from "react";
+import { Show, RedirectToSignIn, useAuth } from "@clerk/react";
+import { startSync } from "@/lib/outbox";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import Navbar from "@/components/navbar/navigation-menu";
@@ -11,9 +13,19 @@ import Dates from "@/routes/Dates";
 import Day from "@/routes/Day";
 import Chat from "@/routes/Chat";
 
+// Sends day entries saved on this device while offline, or left from an earlier visit.
+function Sync() {
+  const { userId, getToken } = useAuth();
+  useEffect(() => {
+    if (userId) startSync(userId, () => getToken());
+  }, [userId, getToken]);
+  return null;
+}
+
 function ProtectedLayout() {
   return (
     <Show when="signed-in" fallback={<RedirectToSignIn />}>
+      <Sync />
       <Outlet />
     </Show>
   );

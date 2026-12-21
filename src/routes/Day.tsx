@@ -1,10 +1,11 @@
 import BlurFade from "@/components/ui/blur-fade"
 import { IconArrowLeft, IconMapPin } from "@tabler/icons-react"
 import { useSearchParams, useNavigate } from "react-router-dom"
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useAuth } from "@clerk/react";
 import { useAutosave } from "react-autosave";
-import { editLog, getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos } from "@/api"
+import { getLog, getPhotos, insertPhotos, deletePhotos, uploadPhotos } from "@/api"
+import { pendingLog, queueLog, subscribe, syncState } from "@/lib/outbox";
 import { resizeImage, photoTakenAt } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import Tiptap from "@/components/Tiptap";
@@ -34,7 +35,9 @@ export default function Day() {
 
     const [draft, setDraft] = useState<Draft | null>(null);
     const [initialEntry, setInitialEntry] = useState("");
-    const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+    // Only for a failed write to this device; whether the server has it comes from the outbox.
+    const [saveError, setSaveError] = useState(false);
+    const sync = useSyncExternalStore(subscribe, () => syncState(trip_name, day));
     const [photos, setPhotos] = useState<Photo[]>([]);
     const [pending, setPending] = useState<Upload[]>([]);
     const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -45,36 +48,54 @@ export default function Day() {
     useEffect(() => {
         if (!userId) return;
         (async () => {
-            try {
-                const [log, photoRows] = await Promise.all([
-                    getLog({ day, trip_name }),
-                    getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>,
-                ]);
-                const loaded = { title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" };
-                saved.current = JSON.stringify(loaded);
-                setInitialEntry(loaded.entry);
-                setDraft(loaded);
-                setPhotos(photoRows);
-            } catch (error) {
-                console.error("Error loading day:", error);
+            // A save still on this device is newer than the server's copy, so it wins, and it
+            // still opens if the server can't be reached.
+            const [local, log] = await Promise.all([
+                pendingLog(trip_name, day).catch(() => undefined),
+                getLog({ day, trip_name }).catch((error) => {
+                    console.error("Error loading day:", error);
+                    return undefined;
+                }),
+            ]);
+            if (!local && log === undefined) {
                 toast({ variant: "destructive", title: "Couldn't load this day." });
+                return;
             }
+            const loaded = local
+                ? { title: local.title, loc: local.loc, entry: local.entry }
+                : { title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" };
+            saved.current = JSON.stringify(loaded);
+            setInitialEntry(loaded.entry);
+            setDraft(loaded);
         })();
+        (getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>).then(setPhotos, (error) => {
+            console.error("Error loading photos:", error);
+            toast({ variant: "destructive", title: "Couldn't load this day's photos." });
+        });
     }, [userId, day, trip_name, toast]);
 
     const save = async (d: Draft | null) => {
         if (!d || !userId || JSON.stringify(d) === saved.current) return;
-        setSaveStatus("saving");
         try {
-            await editLog({ trip_name, day, entry: d.entry, title: d.title, loc: d.loc });
+            await queueLog({ trip_name, day, title: d.title, loc: d.loc, entry: d.entry, edited_at: new Date().toISOString() });
             saved.current = JSON.stringify(d);
-            setSaveStatus("saved");
+            setSaveError(false);
         } catch (error) {
-            console.error("Error saving log:", error);
-            setSaveStatus("error");
+            console.error("Error saving log on this device:", error);
+            setSaveError(true);
         }
     };
     useAutosave({ data: draft, onSave: save, interval: 800 });
+    // Switching apps on a phone often ends the page without warning: save now, not after the delay.
+    const latest = useRef({ draft, save });
+    latest.current = { draft, save };
+    useEffect(() => {
+        const onHide = () => {
+            if (document.visibilityState === "hidden") latest.current.save(latest.current.draft);
+        };
+        document.addEventListener("visibilitychange", onHide);
+        return () => document.removeEventListener("visibilitychange", onHide);
+    }, []);
 
     // Each file gets a placeholder tile at once, then becomes a real photo. A failed one stays as a
     // tile with a retry overlay; its progress is kept, so a retry resumes at the step that failed
@@ -175,7 +196,7 @@ export default function Day() {
                             <IconArrowLeft className="h-4 w-4"/> Back
                         </button>
                         <p aria-live="polite" className="font-mono-label text-[11px] uppercase text-muted-foreground">
-                            {saveStatus === "saving" ? "Saving…" : saveStatus === "error" ? "Not saved — retrying on next edit" : pending.some((p) => !p.failed) ? "Uploading…" : "Saved"}
+                            {saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : sync === "waiting" ? "Saved on this device" : pending.some((p) => !p.failed) ? "Uploading…" : "Saved"}
                         </p>
                     </div>
 

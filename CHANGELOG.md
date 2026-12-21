@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.12.0] - 2026-12-21
+### Added
+- Day entries are now saved on your device first, then sent to the server. If you lose your connection while writing, your title, location and text are kept, even if you close the app, and are sent automatically once you're back online. Until then the status in the corner reads "Saved on this device", then "Saved". Going back to that day shows your latest text, even before it has synced. (Opening the app from scratch while offline isn't supported yet.)
+
+### Changed
+- When the same day has been saved from two devices, the most recent edit is kept. An older save that was waiting to be sent no longer overwrites newer text.
+- A day's text now opens even if its photos can't be loaded.
+
 ## [1.11.4] - 2026-12-17
 ### Fixed
 - The Trips page no longer flashes "No trips recorded yet." while your trips are loading. It shows a loading animation instead: a paper plane flying a dotted route. With reduced motion turned on, the route stays still.
