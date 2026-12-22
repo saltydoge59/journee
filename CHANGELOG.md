@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2026-12-22
+### Added
+- The Trips page shows how many of your photos are saved for offline, such as "Saving photos for offline · 120 of 477 photos", then "All 477 photos saved for offline". Offline it says how many are on the device, and if the device runs out of room it says so.
+- Offline, a photo that isn't on the device yet shows "Not saved on this device" instead of a broken image. It loads again once you're back online.
+
+### Fixed
+- Photos are now saved for offline every time the app opens, whichever page it opens on, and saving picks up where it stopped after a lost connection or when the app is reopened. Before, it started only from the Trips page and stopped for good if interrupted, so most photos could be missing offline. On iPhone this matters most: an app added to the Home Screen has its own storage, separate from Safari, and saves its own copy.
+
 ## [1.12.0] - 2026-12-21
 ### Added
 - Journee now works without a connection, on the Android app and in a browser, once you've used it online at least once on that device. Your trips, every day's entries and their photos are saved on the device in the background whenever the app is open online, and read from there when you're offline.

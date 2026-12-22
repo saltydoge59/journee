@@ -37,6 +37,8 @@ Pick the mode by what the change touches:
   origin. Without that rule they still display online, but aren't kept. The rule is set
   on `journee-media` (id `journee-offline-photos`: GET/HEAD from
   `https://journee.curteisyang.uk`, added 2026-12-21). A new app origin needs adding to it.
+  Which photo hosts are kept at all is listed in `src/lib/media.ts`, shared by the app and
+  the service worker; a new media host needs adding there too.
 - Migrations must be applied (`npx wrangler d1 migrations apply journee --remote`)
   before deploying a worker that uses them.
 

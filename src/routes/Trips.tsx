@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { createTrip, getTrips, insertUser, uploadBackground } from "@/api";
 import { resizeImage } from "@/lib/utils";
 import { useSession } from "@/lib/session";
+import { OfflinePhotosStatus } from "@/components/OfflineNotice";
 import { cachedTrips, cacheTrips, saveTripsForOffline } from "@/lib/cache";
 import { useOnline } from "@/hooks/use-online";
 import BlurFade from "@/components/ui/blur-fade";
@@ -109,6 +110,7 @@ export default function Trips() {
         />
         <BlurFade delay={0.25} inView className={`${trips.length!==0?"":"hidden"} h-full`}>
             <div className="flex h-full flex-wrap content-start justify-center">
+              <OfflinePhotosStatus />
               {trips.map((trip) => (
                 <TripCard
                   key={trip.trip_name}

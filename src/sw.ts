@@ -5,6 +5,7 @@
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { NavigationRoute, registerRoute } from "workbox-routing";
 import { clientsClaim } from "workbox-core";
+import { keptForOffline, SAVING_PARAM } from "./lib/media";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -28,13 +29,14 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { deny
 // separate: for photos the CORS request adds ?cors. A CDN in front (Cloudflare's, for R2's custom
 // domain) may hold a copy fetched without CORS headers for <img> and answer with it, which the
 // browser would refuse. The photo server ignores the query; the copy here is kept under the plain URL.
-async function cached(cacheName: string, request: Request, { refresh, separate }: { refresh: boolean; separate: boolean }): Promise<Response> {
+async function cached(cacheName: string, event: ExtendableEvent, request: Request, { refresh, separate }: { refresh: boolean; separate: boolean }): Promise<Response> {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(request.url);
   const url = new URL(request.url);
-  if (separate) url.searchParams.set("cors", "");
+  if (separate) url.searchParams.set(SAVING_PARAM, "");
   const fromNetwork = fetch(url, { mode: "cors", credentials: "omit" }).then((res) => {
-    if (res.ok) cache.put(request.url, res.clone());
+    // Kept alive until stored: a browser may otherwise stop the worker once the page has its answer.
+    if (res.ok) event.waitUntil(cache.put(request.url, res.clone()).catch(() => undefined));
     return res;
   });
   if (hit) {
@@ -52,13 +54,12 @@ async function cached(cacheName: string, request: Request, { refresh, separate }
 // names only a major version, so the copy kept is refreshed each time it's used online.
 registerRoute(
   ({ url }) => url.origin !== self.location.origin && url.pathname.startsWith("/npm/@clerk/"),
-  ({ request }) => cached("clerk-scripts", request, { refresh: true, separate: false })
+  ({ request, event }) => cached("clerk-scripts", event, request, { refresh: true, separate: false })
 );
 
 // Photos and trip covers. Each upload gets a new URL, so a kept copy never needs refreshing.
-// Production serves them from R2's custom domain; `npm run dev` from /media on the app's origin.
-const MEDIA_ORIGINS = ["https://journee-media.curteisyang.uk"];
+// Requests the app makes to save a photo itself (with ?cors) go straight to the network.
 registerRoute(
-  ({ url }) => MEDIA_ORIGINS.includes(url.origin) || (url.origin === self.location.origin && url.pathname.startsWith("/media/")),
-  ({ request }) => cached("photos", request, { refresh: false, separate: true })
+  ({ url }) => keptForOffline(url, self.location.origin) && !url.searchParams.has(SAVING_PARAM),
+  ({ request, event }) => cached("photos", event, request, { refresh: false, separate: true })
 );

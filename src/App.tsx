@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Outlet, Navigate } from "react-router-dom
 import { useEffect } from "react";
 import { RedirectToSignIn, useAuth } from "@clerk/react";
 import { startSync } from "@/lib/outbox";
+import { keepForOffline } from "@/lib/cache";
 import { SessionProvider, useSession } from "@/lib/session";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
@@ -25,6 +26,10 @@ function Sync() {
   useEffect(() => {
     if (userId) startSync(userId, () => getToken());
   }, [userId, getToken]);
+  // Every trip, entry and photo, kept on this device while the app is open online.
+  useEffect(() => {
+    if (userId) keepForOffline(userId);
+  }, [userId]);
   // Ask the browser not to clear this device's copy of the journal when storage runs low.
   useEffect(() => {
     if (userId) navigator.storage?.persist?.().catch(() => undefined);

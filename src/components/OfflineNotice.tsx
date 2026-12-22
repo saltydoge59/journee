@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useOnline } from "@/hooks/use-online";
+import { offlinePhotos, onOfflinePhotos } from "@/lib/cache";
 
 // A line under the navbar while offline, so it's clear why some things are missing.
 export function OfflineBanner() {
@@ -7,6 +8,29 @@ export function OfflineBanner() {
   return (
     <p role="status" className="font-mono-label border-b border-border bg-secondary px-5 py-1.5 text-center text-[11px] uppercase text-muted-foreground">
       Offline · your writing and photos are saved on this device and sent when you're back online
+    </p>
+  );
+}
+
+// How many of the user's photos are on this device, for reading offline (src/lib/cache.ts).
+export function OfflinePhotosStatus() {
+  const p = useSyncExternalStore(onOfflinePhotos, offlinePhotos);
+  const online = useOnline();
+  if (!p || p.total === 0) return null;
+  const count = `${p.kept} of ${p.total} photos`;
+  const text =
+    p.state === "done"
+      ? `All ${p.total} photos saved for offline`
+      : p.state === "full"
+        ? `${count} saved for offline · this device has no room for more`
+        : !online
+          ? `${count} saved for offline · the rest download when you're back online`
+          : p.state === "saving"
+            ? `Saving photos for offline · ${count}`
+            : `${count} saved for offline · trying again shortly`;
+  return (
+    <p role="status" className="font-mono-label w-full px-5 pt-4 text-center text-[11px] uppercase text-muted-foreground">
+      {text}
     </p>
   );
 }
