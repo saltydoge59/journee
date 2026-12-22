@@ -1,5 +1,6 @@
-import { useRef } from "react";
-import { IconCloudUpload, IconPlus, IconRefresh, IconX } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
+import { IconCloudUpload, IconPhotoOff, IconPlus, IconRefresh, IconX } from "@tabler/icons-react";
+import { useOnline } from "@/hooks/use-online";
 import ClipLoader from "react-spinners/ClipLoader";
 
 // A photo not on the server yet. failed: why it was refused. waiting: kept on this device until
@@ -17,6 +18,13 @@ export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onD
 }) {
   const input = useRef<HTMLInputElement>(null);
   const count = photos.length + pending.length;
+  const online = useOnline();
+  // Photos that didn't load: offline, those not saved on this device yet.
+  const [broken, setBroken] = useState<Set<string>>(() => new Set());
+  const markBroken = (src: string) => setBroken((b) => new Set(b).add(src));
+  useEffect(() => {
+    if (online) setBroken(new Set()); // try them again
+  }, [online]);
 
   return (
     <section aria-label="Photos">
@@ -44,7 +52,14 @@ export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onD
         <div className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-md sm:grid-cols-4">
           {photos.map((src, i) => (
             <button key={src} type="button" aria-label={`Open photo ${i + 1}`} onClick={() => onOpen(i)} className="aspect-square overflow-hidden bg-secondary">
-              <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
+              {broken.has(src) ? (
+                <span className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-[10px] leading-tight text-muted-foreground">
+                  <IconPhotoOff className="h-5 w-5" aria-hidden />
+                  {online ? "Couldn't load" : "Not saved on this device"}
+                </span>
+              ) : (
+                <img src={src} alt="" loading="lazy" onError={() => markBroken(src)} className="h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
+              )}
             </button>
           ))}
           {pending.map((p) =>
