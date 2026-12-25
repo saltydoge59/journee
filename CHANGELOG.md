@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.14.1] - 2026-12-25
+### Fixed
+- A trip's day list no longer says "Nothing recorded" for days that haven't loaded yet. They show as loading, or as "Not loaded" with "Try again" if they can't be fetched and aren't saved on the device.
+
 ## [1.14.0] - 2026-12-25
 ### Changed
 - A day saved on the device now opens straight away to read, instead of a loading screen while the server is checked for newer text. The corner reads "Read only · checking for changes…" until it answers, or for 5 seconds at most, then you can edit.
