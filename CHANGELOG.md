@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.13.1] - 2026-12-25
+### Fixed
+- Opening the app or a day on a connection that isn't really working no longer shows a blank page for several seconds. A loading animation shows until your journal opens.
+- A day's photos now show "Loading…" with placeholder tiles while they're being fetched, instead of looking as if the day has none. Photos already saved on the device show straight away, and each one pulses until it appears.
+- If a day or its photos can't be loaded and aren't saved on the device, the page says so and offers "Try again". Before, the day stayed blank.
+- A day that isn't saved on the device now opens on a slow connection even when the server takes more than 5 seconds to answer.
+
 ## [1.13.0] - 2026-12-22
 ### Added
 - The Trips page shows how many of your photos are saved for offline, such as "Saving photos for offline · 120 of 477 photos", then "All 477 photos saved for offline". Offline it says how many are on the device, and if the device runs out of room it says so.

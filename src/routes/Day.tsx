@@ -15,7 +15,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useOnline } from "@/hooks/use-online";
 import Tiptap from "@/components/Tiptap";
 import PhotoViewer from "@/components/PhotoViewer";
-import PhotoGrid, { type PendingPhoto } from "@/components/PhotoGrid";
+import EmptyState from "@/components/EmptyState";
+import LoadingState from "@/components/LoadingState";
+import PhotoGrid, { type PendingPhoto, type PhotosStatus } from "@/components/PhotoGrid";
+
+// How long to wait for the server before opening this device's copy instead.
+const SERVER_WAIT_MS = 5000;
+// With no connection at all, fails at once rather than leaving it to the request.
+const fromServerOrOffline = <T,>(request: () => Promise<T>) => (navigator.onLine ? request() : Promise.reject<T>(new Error("offline")));
 
 type Draft = { title: string; loc: string; entry: string };
 type Photo = { imageURL: string; taken_at: string | null };
@@ -40,12 +47,20 @@ export default function Day() {
     const { toast } = useToast();
 
     const [draft, setDraft] = useState<Draft | null>(null);
+    // Neither the server nor this device has the day.
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [initialEntry, setInitialEntry] = useState("");
     // Only for a failed write to this device; whether the server has it comes from the outbox.
     const [saveError, setSaveError] = useState(false);
     const sync = useSyncExternalStore(subscribe, () => syncState(trip_name, day));
     const [photos, setPhotos] = useState<Photo[]>([]);
+    // The list came from the server, so this device's copy can follow it.
     const [photosLoaded, setPhotosLoaded] = useState(false);
+    const [photosStatus, setPhotosStatus] = useState<PhotosStatus>("loading");
+    const [photosAttempt, setPhotosAttempt] = useState(0);
+    // Deleted here, so a list the server sent before that doesn't bring them back.
+    const deleted = useRef(new Set<string>());
     const [preparing, setPreparing] = useState<Preparing[]>([]);
     // This day's photos waiting in the outbox (src/lib/outbox.ts): kept on this device until uploaded.
     const [queued, setQueued] = useState<PhotoSave[]>([]);
@@ -57,48 +72,74 @@ export default function Day() {
 
     useEffect(() => {
         if (!userId) return;
+        let left = false; // another day, or the page was closed
+        setLoadFailed(false);
         (async () => {
             // A save still on this device is newer than anything else, so it wins. Otherwise the
             // server's copy, waited for so that newer text from another device isn't edited over
-            // by mistake; this device's copy only if the server can't be reached.
+            // by mistake; this device's copy only if the server can't be reached. With no copy
+            // here either, keep waiting for the server however long it takes.
             const local = await pendingLog(trip_name, day).catch(() => undefined);
             let log: { title?: string | null; location?: string | null; entry?: string | null } | null | undefined;
             if (!local) {
+                const fromServer = fromServerOrOffline(() => getLog({ day, trip_name }));
                 try {
                     log = await Promise.race([
-                        getLog({ day, trip_name }),
-                        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), 5000)),
+                        fromServer,
+                        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), SERVER_WAIT_MS)),
                     ]);
                     if (log) cacheLog(userId, trip_name, { day, title: log.title ?? null, location: log.location ?? null, entry: log.entry ?? null });
                 } catch (error) {
                     console.error("Error loading day; using this device's copy:", error);
-                    log = (await cachedLogs(userId, trip_name))?.find((l) => l.day === day);
-                    if (!log) {
-                        toast({ variant: "destructive", title: "Couldn't load this day." });
-                        return;
-                    }
+                    log = (await cachedLogs(userId, trip_name))?.find((l) => l.day === day) ?? (await fromServer);
                 }
             }
+            if (left) return;
             const loaded = local
                 ? { title: local.title, loc: local.loc, entry: local.entry }
                 : { title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" };
             saved.current = JSON.stringify(loaded);
             setInitialEntry(loaded.entry);
             setDraft(loaded);
-        })();
-        (getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>).then(
+        })().catch((error) => {
+            console.error("Error loading day:", error);
+            if (!left) setLoadFailed(true);
+        });
+        return () => { left = true; };
+    }, [userId, day, trip_name, attempt]);
+
+    // Photos on this device show at once; the server's list replaces them whenever it arrives. "No
+    // photos" is only believed from the server, or once it can't be reached or is taking too long.
+    useEffect(() => {
+        if (!userId) return;
+        let settled = false; // the server's list is in, or this page has moved on
+        setPhotosStatus("loading");
+        const kept = cachedPhotos(userId, trip_name).then((all) => all?.filter((p) => p.day === day).map(({ imageURL, taken_at }) => ({ imageURL, taken_at })));
+        const showKept = (list: Photo[]) => {
+            if (settled) return;
+            setPhotos(list.filter((p) => !deleted.current.has(p.imageURL)));
+            setPhotosStatus("ready");
+        };
+        kept.then((list) => list?.length && showKept(list));
+        const timer = setTimeout(() => kept.then((list) => list && !list.length && showKept(list)), SERVER_WAIT_MS);
+        fromServerOrOffline(() => getPhotos({ trip_name, start_day: day, end_day: -1 }) as Promise<Photo[]>).then(
             (rows) => {
-                setPhotos(rows);
+                if (settled) return;
+                settled = true;
+                setPhotos(rows.filter((p) => !deleted.current.has(p.imageURL)));
                 setPhotosLoaded(true);
+                setPhotosStatus("ready");
             },
             async (error) => {
                 console.error("Error loading photos; using this device's copy:", error);
-                const kept = await cachedPhotos(userId, trip_name);
-                if (!kept) return toast({ variant: "destructive", title: "Couldn't load this day's photos." });
-                setPhotos(kept.filter((p) => p.day === day).map(({ imageURL, taken_at }) => ({ imageURL, taken_at })));
+                const list = await kept;
+                if (settled) return;
+                if (!list) setPhotosStatus("error");
+                else if (!list.length) showKept(list);
             }
         );
-    }, [userId, day, trip_name, toast]);
+        return () => { settled = true; clearTimeout(timer); };
+    }, [userId, day, trip_name, photosAttempt]);
 
     // Keep this device's copy of the day's photos in step with what's shown: loaded, added or deleted.
     useEffect(() => {
@@ -218,6 +259,7 @@ export default function Day() {
         const { imageURL } = photos[index];
         try {
             await deletePhotos({ trip_name, day, imageURL });
+            deleted.current.add(imageURL);
             setPhotos((p) => p.filter((u) => u.imageURL !== imageURL));
             // Stay on the photo that slid into this slot; close when none are left.
             setViewerIndex(photos.length <= 1 ? null : Math.min(index, photos.length - 2));
@@ -253,17 +295,26 @@ export default function Day() {
                     <p className="font-mono-label text-xs uppercase text-foreground">Drop to add photos</p>
                 </div>
             )}
-            <BlurFade delay={0.15} inView>
+            <BlurFade inView>
                 <div className="mx-auto max-w-2xl px-5 pt-6 sm:px-8" style={{minHeight:"calc(100vh - 90px)"}}>
                     <div className="flex items-center justify-between">
                         <button className="font-mono-label flex items-center gap-1 text-xs uppercase text-muted-foreground hover:text-foreground" onClick={() => navigate(-1)}>
                             <IconArrowLeft className="h-4 w-4"/> Back
                         </button>
                         <p aria-live="polite" className="font-mono-label text-[11px] uppercase text-muted-foreground">
-                            {saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : pending.some((p) => !p.failed && !p.waiting) ? "Uploading…" : sync === "waiting" || pending.some((p) => p.waiting) ? "Saved on this device" : "Saved"}
+                            {!draft ? "" : saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : pending.some((p) => !p.failed && !p.waiting) ? "Uploading…" : sync === "waiting" || pending.some((p) => p.waiting) ? "Saved on this device" : "Saved"}
                         </p>
                     </div>
 
+                    {!draft && (loadFailed ? (
+                        <EmptyState
+                            title={online ? "Couldn't load this day." : "You're offline, and this day isn't saved on this device yet."}
+                            actionText="Try again"
+                            onAction={() => setAttempt((n) => n + 1)}
+                        />
+                    ) : (
+                        <div className="h-[60vh]"><LoadingState label="Opening this day" /></div>
+                    ))}
                     {draft && (
                     <div className="mt-12 pb-24">
                         <p className="font-mono-label text-xs uppercase text-muted-foreground">
@@ -293,7 +344,7 @@ export default function Day() {
                             onFiles={addPhotos}
                         />
                         <hr className="my-10 border-border/60"/>
-                        <PhotoGrid photos={urls} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos} onRetry={retryUpload} onDismiss={dismissUpload}/>
+                        <PhotoGrid photos={urls} status={photosStatus} onReload={() => setPhotosAttempt((n) => n + 1)} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos} onRetry={retryUpload} onDismiss={dismissUpload}/>
                     </div>
                     )}
                 </div>
