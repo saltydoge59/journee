@@ -25,6 +25,8 @@ const SERVER_WAIT_MS = 5000;
 const fromServerOrOffline = <T,>(request: () => Promise<T>) => (navigator.onLine ? request() : Promise.reject<T>(new Error("offline")));
 
 type Draft = { title: string; loc: string; entry: string };
+const asDraft = (log: { title?: string | null; location?: string | null; entry?: string | null } | null | undefined, day: number): Draft =>
+    ({ title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" });
 type Photo = { imageURL: string; taken_at: string | null };
 // A photo being resized and read for its date, before it joins the outbox. failed: that went wrong.
 type Preparing = { id: string; preview: string; file: File; failed?: string };
@@ -47,6 +49,8 @@ export default function Day() {
     const { toast } = useToast();
 
     const [draft, setDraft] = useState<Draft | null>(null);
+    // This device's copy, shown read-only until the server answers or takes too long.
+    const [copy, setCopy] = useState<Draft | null>(null);
     // Neither the server nor this device has the day.
     const [loadFailed, setLoadFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -74,14 +78,18 @@ export default function Day() {
         if (!userId) return;
         let left = false; // another day, or the page was closed
         setLoadFailed(false);
+        setCopy(null);
         (async () => {
             // A save still on this device is newer than anything else, so it wins. Otherwise the
             // server's copy, waited for so that newer text from another device isn't edited over
-            // by mistake; this device's copy only if the server can't be reached. With no copy
-            // here either, keep waiting for the server however long it takes.
+            // by mistake; meanwhile this device's copy can be read, and it opens for editing only if
+            // the server can't be reached. With no copy here either, keep waiting for the server however long it takes.
             const local = await pendingLog(trip_name, day).catch(() => undefined);
             let log: { title?: string | null; location?: string | null; entry?: string | null } | null | undefined;
             if (!local) {
+                const kept = cachedLogs(userId, trip_name).then((all) => all?.find((l) => l.day === day));
+                // A copy with nothing in it isn't shown: there may be text on the server.
+                kept.then((l) => { if (!left && l && (l.title || l.location || l.entry)) setCopy(asDraft(l, day)); });
                 const fromServer = fromServerOrOffline(() => getLog({ day, trip_name }));
                 try {
                     log = await Promise.race([
@@ -91,13 +99,13 @@ export default function Day() {
                     if (log) cacheLog(userId, trip_name, { day, title: log.title ?? null, location: log.location ?? null, entry: log.entry ?? null });
                 } catch (error) {
                     console.error("Error loading day; using this device's copy:", error);
-                    log = (await cachedLogs(userId, trip_name))?.find((l) => l.day === day) ?? (await fromServer);
+                    log = (await kept) ?? (await fromServer);
                 }
             }
             if (left) return;
             const loaded = local
                 ? { title: local.title, loc: local.loc, entry: local.entry }
-                : { title: log?.title || `Day ${day}`, loc: log?.location ?? "", entry: log?.entry ?? "" };
+                : asDraft(log, day);
             saved.current = JSON.stringify(loaded);
             setInitialEntry(loaded.entry);
             setDraft(loaded);
@@ -270,6 +278,9 @@ export default function Day() {
         }
     };
 
+    const shown = draft ?? copy;
+    const readOnly = !draft;
+
     const urls = photos.map((p) => p.imageURL);
     const filesFrom = (list?: FileList | null) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
@@ -302,11 +313,11 @@ export default function Day() {
                             <IconArrowLeft className="h-4 w-4"/> Back
                         </button>
                         <p aria-live="polite" className="font-mono-label text-[11px] uppercase text-muted-foreground">
-                            {!draft ? "" : saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : pending.some((p) => !p.failed && !p.waiting) ? "Uploading…" : sync === "waiting" || pending.some((p) => p.waiting) ? "Saved on this device" : "Saved"}
+                            {!draft ? (copy ? "Read only · checking for changes…" : "") : saveError ? "Not saved — retrying on next edit" : sync === "sending" ? "Saving…" : pending.some((p) => !p.failed && !p.waiting) ? "Uploading…" : sync === "waiting" || pending.some((p) => p.waiting) ? "Saved on this device" : "Saved"}
                         </p>
                     </div>
 
-                    {!draft && (loadFailed ? (
+                    {!shown && (loadFailed ? (
                         <EmptyState
                             title={online ? "Couldn't load this day." : "You're offline, and this day isn't saved on this device yet."}
                             actionText="Try again"
@@ -315,7 +326,7 @@ export default function Day() {
                     ) : (
                         <div className="h-[60vh]"><LoadingState label="Opening this day" /></div>
                     ))}
-                    {draft && (
+                    {shown && (
                     <div className="mt-12 pb-24">
                         <p className="font-mono-label text-xs uppercase text-muted-foreground">
                             Day {day} · {new Date(datestring).toDateString()}
@@ -324,22 +335,27 @@ export default function Day() {
                             aria-label="Title"
                             className="font-serif-display mt-2 w-full bg-transparent text-4xl leading-tight placeholder:text-muted-foreground/40 focus:outline-none sm:text-5xl"
                             placeholder="Untitled"
-                            value={draft.title}
-                            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                            readOnly={readOnly}
+                            value={shown.title}
+                            onChange={(e) => setDraft((d) => d && { ...d, title: e.target.value })}
                         />
                         <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
                             <IconMapPin className="h-4 w-4 shrink-0"/>
                             <input
                                 aria-label="Location"
                                 className="w-full bg-transparent placeholder:text-muted-foreground/50 focus:text-foreground focus:outline-none"
-                                placeholder="Add a location"
-                                value={draft.loc}
-                                onChange={(e) => setDraft({ ...draft, loc: e.target.value })}
+                                placeholder={readOnly ? "" : "Add a location"}
+                                readOnly={readOnly}
+                                value={shown.loc}
+                                onChange={(e) => setDraft((d) => d && { ...d, loc: e.target.value })}
                             />
                         </label>
                         <hr className="my-8 border-border/60"/>
+                        {/* A new editor if the server's text differs, so undo can't bring the old copy back. */}
                         <Tiptap
-                            content={initialEntry}
+                            key={draft ? initialEntry : shown.entry}
+                            content={draft ? initialEntry : shown.entry}
+                            editable={!readOnly}
                             onChange={(entry) => setDraft((d) => d && { ...d, entry })}
                             onFiles={addPhotos}
                         />
