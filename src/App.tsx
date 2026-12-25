@@ -7,6 +7,8 @@ import { SessionProvider, useSession } from "@/lib/session";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import Navbar from "@/components/navbar/navigation-menu";
+import BlurFade from "@/components/ui/blur-fade";
+import LoadingState from "@/components/LoadingState";
 import EmptyState from "@/components/EmptyState";
 import { OfflineBanner, HomeScreenHint } from "@/components/OfflineNotice";
 import { useOnline } from "@/hooks/use-online";
@@ -43,11 +45,18 @@ function OnlineOnly({ what, children }: { what: string; children: ReactNode }) {
   return <EmptyState title={`${what} needs a connection. Your trips are still here to read and write.`} />;
 }
 
+// While finding out who is signed in: up to 2 seconds when Clerk can't be reached.
+const Opening = () => (
+  <BlurFade delay={0.15} className="h-full">
+    <LoadingState label="Opening your journal" />
+  </BlurFade>
+);
+
 // Signed in, or opening offline for the user last signed in here (see src/lib/session.tsx).
 function ProtectedLayout() {
   const { userId, signedOut } = useSession();
   if (signedOut) return <RedirectToSignIn />;
-  if (!userId) return null;
+  if (!userId) return <Opening />;
   return (
     <>
       <Sync />
@@ -59,7 +68,7 @@ function ProtectedLayout() {
 function Home() {
   const { userId, signedOut } = useSession();
   if (userId) return <Navigate to="/trips" replace />;
-  return signedOut ? <Landing /> : null;
+  return signedOut ? <Landing /> : <Opening />;
 }
 
 function SignedInNavbar() {

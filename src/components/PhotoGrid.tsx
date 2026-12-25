@@ -7,9 +7,24 @@ import ClipLoader from "react-spinners/ClipLoader";
 // there's a connection. Neither: being prepared or uploaded.
 export type PendingPhoto = { id: string; preview: string; failed?: string; waiting?: boolean };
 
+// loading: what the day has isn't known yet. error: it couldn't be found out.
+export type PhotosStatus = "loading" | "ready" | "error";
+
+// Pulses until the photo is in, so a slow one reads as loading rather than missing.
+function Thumb({ src, onError }: { src: string; onError: () => void }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <span className={`block h-full w-full ${loaded ? "" : "animate-pulse bg-muted-foreground/20 motion-reduce:animate-none"}`}>
+      <img src={src} alt="" loading="lazy" onLoad={() => setLoaded(true)} onError={onError} className="h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
+    </span>
+  );
+}
+
 // Apple Photos-style library grid: square crops, hairline gaps, every photo shown.
-export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onDismiss }: {
+export default function PhotoGrid({ photos, status, onReload, pending, onOpen, onAdd, onRetry, onDismiss }: {
   photos: string[];
+  status: PhotosStatus;
+  onReload: () => void;
   pending: PendingPhoto[];
   onOpen: (index: number) => void;
   onAdd: (files: File[]) => void;
@@ -36,11 +51,17 @@ export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onD
         className="hidden"
         onChange={(e) => { onAdd(Array.from(e.target.files ?? [])); e.target.value = ""; }}
       />
-      <p className="font-mono-label mb-3 text-xs uppercase text-muted-foreground">
-        Photos{count > 0 && ` · ${count}`}
+      <p role="status" className="font-mono-label mb-3 text-xs uppercase text-muted-foreground">
+        Photos{status === "loading" ? " · Loading…" : count > 0 && ` · ${count}`}
       </p>
 
-      {count === 0 ? (
+      {status === "error" && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          {online ? "Couldn't load this day's photos." : "You're offline, and this day's photos aren't saved on this device yet."}{" "}
+          <button type="button" onClick={onReload} className="underline hover:text-foreground">Try again</button>
+        </p>
+      )}
+      {count === 0 && status !== "loading" ? (
         <button
           type="button"
           onClick={() => input.current?.click()}
@@ -50,6 +71,9 @@ export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onD
         </button>
       ) : (
         <div className="grid grid-cols-3 gap-0.5 overflow-hidden rounded-md sm:grid-cols-4">
+          {status === "loading" && [0, 1, 2].map((i) => (
+            <div key={`loading-${i}`} aria-hidden className="aspect-square animate-pulse bg-muted-foreground/20 motion-reduce:animate-none" />
+          ))}
           {photos.map((src, i) => (
             <button key={src} type="button" aria-label={`Open photo ${i + 1}`} onClick={() => onOpen(i)} className="aspect-square overflow-hidden bg-secondary">
               {broken.has(src) ? (
@@ -58,7 +82,7 @@ export default function PhotoGrid({ photos, pending, onOpen, onAdd, onRetry, onD
                   {online ? "Couldn't load" : "Not saved on this device"}
                 </span>
               ) : (
-                <img src={src} alt="" loading="lazy" onError={() => markBroken(src)} className="h-full w-full object-cover transition-transform duration-300 hover:scale-105" />
+                <Thumb src={src} onError={() => markBroken(src)} />
               )}
             </button>
           ))}

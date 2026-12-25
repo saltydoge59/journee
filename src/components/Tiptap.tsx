@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent, BubbleMenu, FloatingMenu } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from "@tiptap/extension-underline"
@@ -9,6 +9,7 @@ import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, Link as LinkIc
 
 type Props = {
   content: string;
+  editable?: boolean;
   onChange: (html: string) => void;
   // Image files dropped/pasted onto the text go to the day's photo grid.
   onFiles: (files: File[]) => void;
@@ -26,7 +27,7 @@ const COLOURS = [
 const btn = (active: boolean) =>
   `rounded-sm p-1.5 ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`;
 
-const Tiptap = ({ onChange, content, onFiles }: Props) => {
+const Tiptap = ({ onChange, content, editable = true, onFiles }: Props) => {
   const [blockMenuOpen, setBlockMenuOpen] = useState(false);
   const [colourMenuOpen, setColourMenuOpen] = useState(false);
   // editorProps are bound once at creation; read the latest callback through a ref.
@@ -78,7 +79,11 @@ const Tiptap = ({ onChange, content, onFiles }: Props) => {
       onChange(editor.getHTML());
     },
     content,
+    editable,
   })
+
+  // false: not an edit, so it mustn't reach onChange and be saved as one.
+  useEffect(() => { editor?.setEditable(editable, false); }, [editor, editable]);
 
   if (!editor) return null;
 
@@ -143,7 +148,7 @@ const Tiptap = ({ onChange, content, onFiles }: Props) => {
         </div>
       </FloatingMenu>
 
-      {editor.isEmpty && (
+      {editable && editor.isEmpty && (
         <p className="font-entry pointer-events-none absolute left-0 top-0 text-[17px] leading-[1.75] text-muted-foreground/60">
           Start writing…
         </p>

@@ -30,21 +30,31 @@ export default function Dates() {
   const { userId } = useSession();
   const online = useOnline();
   const [logs, setLogs] = useState<{entry:any,title:any, day:any, location:any}[]>([])
+  // Every day of a trip has a log on the server, even if empty. So a day with none here is not
+  // known yet, not blank: DayGrid shows it as loading, or as failed.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // The copy on this device shows at once, with edits not yet sent laid over it; the server's
   // replaces it when it arrives.
   useEffect(()=>{
     if (!userId) return;
-    let fresh = false;
+    let fresh = false; // the server's list is in, or this effect has been replaced
+    setFailed(false);
     cachedLogs(userId, trip_name).then((cached) => {
       if (cached && !fresh) withPending(trip_name, cached).then((l) => !fresh && setLogs(l));
     });
     getAllLogs({trip_name}).then(async (res) => {
       const merged = await withPending(trip_name, res || []);
+      if (fresh) return;
       fresh = true;
       setLogs(merged);
       cacheLogs(userId, trip_name, merged);
-    }, (error) => console.error("Error fetching logs:", error));
-  },[userId, trip_name, start, end, online])
+    }, (error) => {
+      console.error("Error fetching logs:", error);
+      if (!fresh) setFailed(true);
+    });
+    return () => { fresh = true; };
+  },[userId, trip_name, start, end, online, attempt])
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -142,7 +152,7 @@ export default function Dates() {
           })}`}
         />
         <div>
-          <DayGrid daysArray={daysArray} tripName={trip_name} logs={logs} />
+          <DayGrid daysArray={daysArray} tripName={trip_name} logs={logs} failed={failed} onReload={() => setAttempt((n) => n + 1)} />
         </div>
       </BlurFade>
 
