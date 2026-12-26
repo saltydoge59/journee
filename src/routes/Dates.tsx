@@ -15,7 +15,8 @@ import * as React from "react";
 import PageHeader from "@/components/PageHeader";
 import DayGrid from "@/components/DayGrid";
 import { CoverPhotoPicker } from "@/components/ui/cover-photo-picker";
-import { DatePicker } from "@/components/daterange/date-picker";
+import { DatePickerWithRange } from "@/components/daterange/date-picker-with-range";
+import { DateRange } from "react-day-picker";
 
 export default function Dates() {
   const { toast } = useToast();
@@ -66,8 +67,11 @@ export default function Dates() {
     setSelectedFile(files);
   };
 
-  const [startInput, setStartInput] = useState<Date | undefined>(start ? new Date(start) : undefined);
-  const [endInput, setEndInput] = useState<Date | undefined>(end ? new Date(end) : undefined);
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(
+    start && end ? { from: new Date(start), to: new Date(end) } : undefined
+  );
+  const startInput = dateRange?.from;
+  const endInput = dateRange?.to;
   const datesValid = !!startInput && !!endInput && startInput <= endInput;
   const datesChanged =
     datesValid && (startInput.getTime() !== new Date(start).getTime() || endInput.getTime() !== new Date(end).getTime());
@@ -89,6 +93,7 @@ export default function Dates() {
             title:"Trip updated successfully!",
           })
           setEditOpen(false);
+          setSelectedFile([]);
         }
       }
     }
@@ -163,26 +168,29 @@ export default function Dates() {
                 <IconPencil className="text-foreground"/>
               </Button>
             </DialogTrigger>
-            <DialogContent className="w-[80vw] lg:w-[50vw] rounded-sm">
+            <DialogContent className="w-[90vw] max-w-md rounded-xl sm:rounded-xl">
               <DialogHeader>
                 <DialogTitle className="font-serif-display italic">Edit Trip</DialogTitle>
-                <DialogDescription>
-                    Change your trip's dates or cover picture.
-                </DialogDescription>
+                <DialogDescription>Change your trip's dates or cover picture.</DialogDescription>
               </DialogHeader>
-              <div className="flex gap-3 flex-col">
-                  <div className="flex gap-3">
-                    <div className="flex w-full flex-col gap-1">
-                      <span className="font-mono-label text-xs uppercase text-muted-foreground">Start date</span>
-                      <DatePicker value={startInput} onChange={setStartInput} disabled={endInput && { after: endInput }} />
-                    </div>
-                    <div className="flex w-full flex-col gap-1">
-                      <span className="font-mono-label text-xs uppercase text-muted-foreground">End date</span>
-                      <DatePicker value={endInput} onChange={setEndInput} disabled={startInput && { before: startInput }} />
-                    </div>
-                  </div>
-                  <CoverPhotoPicker onChange={handleFileChange} />
-                  <Button onClick={onSubmit} disabled={!datesValid} className={`font-mono-label mt-3 rounded-sm bg-primary text-xs uppercase text-primary-foreground hover:brightness-95 ${!selectedFile?"disabled":""}`}>Save</Button>
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <span className="font-mono-label block text-xs uppercase text-muted-foreground">Trip Duration</span>
+                  <DatePickerWithRange value={dateRange} onChangeAction={setDateRange} />
+                </div>
+                <div className="space-y-2">
+                  <span className="font-mono-label block text-xs uppercase text-muted-foreground">
+                    Trip Cover Picture (Optional)
+                  </span>
+                  <CoverPhotoPicker value={selectedFile[0]} onChange={handleFileChange} />
+                </div>
+                <Button
+                  onClick={onSubmit}
+                  disabled={!datesValid}
+                  className="font-mono-label w-full rounded-sm bg-primary text-xs uppercase text-primary-foreground hover:brightness-95"
+                >
+                  Save
+                </Button>
               </div>
             </DialogContent>
           </Dialog>
@@ -193,7 +201,7 @@ export default function Dates() {
                 <IconTrash className="text-[hsl(var(--seal))]"/>
               </Button>
             </DialogTrigger>
-            <DialogContent className="w-[80vw] lg:w-[25vw] rounded-sm">
+            <DialogContent className="w-[90vw] max-w-md rounded-xl sm:rounded-xl">
             <DialogHeader>
               <DialogTitle className="font-serif-display italic">Delete Trip</DialogTitle>
               <DialogDescription>
