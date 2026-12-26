@@ -201,7 +201,7 @@ export default function Dates() {
                 <IconTrash className="text-[hsl(var(--seal))]"/>
               </Button>
             </DialogTrigger>
-            <DialogContent className="w-[80vw] lg:w-[25vw] rounded-sm">
+            <DialogContent className="w-[90vw] max-w-md rounded-xl sm:rounded-xl">
             <DialogHeader>
               <DialogTitle className="font-serif-display italic">Delete Trip</DialogTitle>
               <DialogDescription>

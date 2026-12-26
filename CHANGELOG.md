@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.15.2] - 2026-12-26
+### Changed
+- The Delete Trip dialog now matches the New Trip and Edit Trip ones.
+
 ## [1.15.1] - 2026-12-26
 ### Fixed
 - The Edit Trip dialog now matches the New Trip one, with a single picker for the trip's dates. Its contents no longer run off the right edge on phones.
