@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.14.2] - 2026-12-26
+### Fixed
+- Messages such as "Photo deleted." close on time even if you touch them. Before, tapping one could leave it, and every message after it, on the screen.
+
 ## [1.14.1] - 2026-12-25
 ### Fixed
 - A trip's day list no longer says "Nothing recorded" for days that haven't loaded yet. They show as loading, or as "Not loaded" with "Try again" if they can't be fetched and aren't saved on the device.
