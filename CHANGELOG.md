@@ -5,6 +5,10 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.15.0] - 2026-12-26
+### Added
+- Swipe between photos in the full-screen viewer, and swipe up or down to close it. Swiping stops at the first and last photo; the arrows still loop round.
+
 ## [1.14.3] - 2026-12-26
 ### Fixed
 - A deleted photo disappears from the day and the full-screen viewer as soon as you confirm. Before, it stayed until the server answered, and in the viewer until the next photo had loaded. If it can't be deleted, it comes back with a message.
