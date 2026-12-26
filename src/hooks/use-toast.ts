@@ -10,6 +10,7 @@ import type {
 
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000000
+const TOAST_DURATION = 5000
 
 type ToasterToast = ToastProps & {
   id: string
@@ -142,7 +143,9 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">
 
-function toast({ ...props }: Toast) {
+// Closes itself after duration ms (Infinity: stays until dismissed). Timed here, not by Radix: its
+// timer pauses when a toast is tapped, and may then never run again, for that toast or later ones.
+function toast({ duration = TOAST_DURATION, ...props }: Toast) {
   const id = genId()
 
   const update = (props: ToasterToast) =>
@@ -156,6 +159,7 @@ function toast({ ...props }: Toast) {
     type: "ADD_TOAST",
     toast: {
       ...props,
+      duration: Infinity,
       id,
       open: true,
       onOpenChange: (open) => {
@@ -163,6 +167,7 @@ function toast({ ...props }: Toast) {
       },
     },
   })
+  if (duration !== Infinity) setTimeout(dismiss, duration)
 
   return {
     id: id,
