@@ -5,6 +5,11 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.14.3] - 2026-12-26
+### Fixed
+- A deleted photo disappears from the day and the full-screen viewer as soon as you confirm. Before, it stayed until the server answered, and in the viewer until the next photo had loaded. If it can't be deleted, it comes back with a message.
+- Closing the viewer while a photo is being deleted no longer makes it open again.
+
 ## [1.14.2] - 2026-12-26
 ### Fixed
 - Messages such as "Photo deleted." close on time even if you touch them. Before, tapping one could leave it, and every message after it, on the screen.

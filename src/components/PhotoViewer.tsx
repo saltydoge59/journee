@@ -12,12 +12,14 @@ interface PhotoViewerProps {
   onClose: () => void;
   onNavigate: (index: number) => void;
   /** When given, shows a delete button (with a confirm step). */
-  onDelete?: (index: number) => void;
+  onDelete?: (photo: string) => void;
 }
 
 export default function PhotoViewer({ photos, index, onClose, onNavigate, onDelete }: PhotoViewerProps) {
   const open = index !== null;
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  // The photo being confirmed, so the answer applies to it even if the list changes meanwhile.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const confirmOpen = confirming !== null;
 
   const goPrev = useCallback(() => {
     if (index === null) return;
@@ -54,7 +56,7 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate, onDele
           {onDelete && (
             <button
               aria-label="Delete photo"
-              onClick={(e) => { e.stopPropagation(); setConfirmOpen(true); }}
+              onClick={(e) => { e.stopPropagation(); setConfirming(photos[index]); }}
               className="absolute right-16 top-4 rounded-sm bg-white/10 p-2 text-white/80 hover:bg-white/20 hover:text-white"
             >
               <IconTrash className="h-5 w-5" />
@@ -79,7 +81,7 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate, onDele
           )}
 
           <motion.img
-            key={index}
+            key={photos[index]} // a new element per photo: a reused one shows the old photo until the next loads
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
@@ -108,17 +110,17 @@ export default function PhotoViewer({ photos, index, onClose, onNavigate, onDele
       )}
     </AnimatePresence>
     {/* Outside the overlay so clicks in the dialog don't bubble up and close the viewer. */}
-    <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+    <Dialog open={confirmOpen} onOpenChange={(o) => !o && setConfirming(null)}>
       <DialogContent className="w-[85vw] max-w-sm rounded-sm">
         <DialogHeader>
           <DialogTitle className="font-serif-display italic">Delete this photo?</DialogTitle>
           <DialogDescription>It will also disappear from the map. This can't be undone.</DialogDescription>
         </DialogHeader>
         <div className="flex gap-3">
-          <Button variant="outline" className="font-mono-label w-full rounded-sm text-xs uppercase" onClick={() => setConfirmOpen(false)}>Cancel</Button>
+          <Button variant="outline" className="font-mono-label w-full rounded-sm text-xs uppercase" onClick={() => setConfirming(null)}>Cancel</Button>
           <Button
             className="font-mono-label w-full rounded-sm bg-[hsl(var(--seal))] text-xs uppercase text-[hsl(var(--seal-foreground))]"
-            onClick={() => { setConfirmOpen(false); if (index !== null) onDelete?.(index); }}
+            onClick={() => { setConfirming(null); if (confirming) onDelete?.(confirming); }}
           >
             Delete
           </Button>

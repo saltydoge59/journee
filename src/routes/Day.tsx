@@ -69,7 +69,8 @@ export default function Day() {
     // This day's photos waiting in the outbox (src/lib/outbox.ts): kept on this device until uploaded.
     const [queued, setQueued] = useState<PhotoSave[]>([]);
     const outboxChanged = useSyncExternalStore(subscribe, outboxVersion);
-    const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+    // The photo open in the viewer, by URL: its position shifts as photos are added or deleted.
+    const [viewing, setViewing] = useState<string | null>(null);
     const [dragging, setDragging] = useState(false);
     // Last-persisted draft; autosave skips when nothing differs, so just opening a day writes nothing.
     const saved = useRef("");
@@ -263,17 +264,23 @@ export default function Day() {
             .map((p) => ({ id: p.id, preview: previewOf(p), failed: p.failed, waiting: !p.failed && !photoSending(p.id) })),
     ];
 
-    const deletePhoto = async (index: number) => {
-        const { imageURL } = photos[index];
+    // Goes from the page at once, and comes back if the server can't delete it.
+    const deletePhoto = async (imageURL: string) => {
+        const index = photos.findIndex((p) => p.imageURL === imageURL);
+        if (index === -1) return;
+        const photo = photos[index];
+        const next = photos[index + 1] ?? photos[index - 1];
+        deleted.current.add(imageURL);
+        setPhotos((list) => list.filter((p) => p.imageURL !== imageURL));
+        // On to the photo that takes its place; close when none are left.
+        setViewing((v) => (v === imageURL ? next?.imageURL ?? null : v));
         try {
             await deletePhotos({ trip_name, day, imageURL });
-            deleted.current.add(imageURL);
-            setPhotos((p) => p.filter((u) => u.imageURL !== imageURL));
-            // Stay on the photo that slid into this slot; close when none are left.
-            setViewerIndex(photos.length <= 1 ? null : Math.min(index, photos.length - 2));
             toast({ duration: 2000, title: "Photo deleted." });
         } catch (error) {
             console.error("Error deleting photo:", error);
+            deleted.current.delete(imageURL);
+            setPhotos((list) => (list.some((p) => p.imageURL === imageURL) ? list : [...list.slice(0, index), photo, ...list.slice(index)]));
             toast({ variant: "destructive", title: "Couldn't delete the photo." });
         }
     };
@@ -282,6 +289,7 @@ export default function Day() {
     const readOnly = !draft;
 
     const urls = photos.map((p) => p.imageURL);
+    const viewerIndex = viewing === null ? -1 : urls.indexOf(viewing);
     const filesFrom = (list?: FileList | null) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
     return(
@@ -360,16 +368,16 @@ export default function Day() {
                             onFiles={addPhotos}
                         />
                         <hr className="my-10 border-border/60"/>
-                        <PhotoGrid photos={urls} status={photosStatus} onReload={() => setPhotosAttempt((n) => n + 1)} pending={pending} onOpen={setViewerIndex} onAdd={addPhotos} onRetry={retryUpload} onDismiss={dismissUpload}/>
+                        <PhotoGrid photos={urls} status={photosStatus} onReload={() => setPhotosAttempt((n) => n + 1)} pending={pending} onOpen={(i) => setViewing(urls[i])} onAdd={addPhotos} onRetry={retryUpload} onDismiss={dismissUpload}/>
                     </div>
                     )}
                 </div>
             </BlurFade>
             <PhotoViewer
                 photos={urls}
-                index={viewerIndex}
-                onClose={() => setViewerIndex(null)}
-                onNavigate={setViewerIndex}
+                index={viewerIndex === -1 ? null : viewerIndex}
+                onClose={() => setViewing(null)}
+                onNavigate={(i) => setViewing(urls[i])}
                 onDelete={online ? deletePhoto : undefined}
             />
         </div>
